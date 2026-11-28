@@ -19,10 +19,16 @@ package opennlp.tools.ml.model;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import opennlp.tools.ml.AbstractEventStreamTest;
@@ -95,4 +101,20 @@ public class FileEventStreamTest extends AbstractEventStreamTest {
     }
   }
 
+  /**
+   * Without an encoding the file is read as UTF-8; an explicit encoding is still honored.
+   */
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = {"ISO-8859-1"})
+  void testFileNameWithEncoding(String encoding, @TempDir Path dir) throws IOException {
+    Path file = dir.resolve("events.txt");
+    Files.writeString(file, "Ñandú stadt=München\n",
+        encoding == null ? StandardCharsets.UTF_8 : Charset.forName(encoding));
+    try (FileEventStream stream = new FileEventStream(file.toString(), encoding)) {
+      Event event = stream.read();
+      Assertions.assertEquals("Ñandú", event.getOutcome());
+      Assertions.assertArrayEquals(new String[] {"stadt=München"}, event.getContext());
+    }
+  }
 }

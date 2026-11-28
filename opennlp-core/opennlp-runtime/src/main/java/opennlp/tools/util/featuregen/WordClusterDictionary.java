@@ -75,8 +75,15 @@ public class WordClusterDictionary implements SerializableArtifact {
     return tokenToClusterMap.get(string);
   }
 
+  /**
+   * Writes the dictionary as UTF-8 text, one {@code token cluster} line per token,
+   * the format {@link #WordClusterDictionary(InputStream)} reads.
+   *
+   * @param out The {@link OutputStream} to write to. It is closed afterwards.
+   * @throws IOException Thrown if IO errors occurred.
+   */
   public void serialize(OutputStream out) throws IOException {
-    try (Writer writer = new BufferedWriter(new OutputStreamWriter(out))) {
+    try (Writer writer = new BufferedWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8))) {
       for (Map.Entry<String, String> entry : tokenToClusterMap.entrySet()) {
         writer.write(entry.getKey() + " " + entry.getValue() + "\n");
       }

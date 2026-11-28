@@ -24,6 +24,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.zip.GZIPInputStream;
 
 /**
@@ -37,6 +38,7 @@ public class PlainTextFileDataReader implements DataReader {
 
   /**
    * Initializes a {@link PlainTextFileDataReader} via a {@link File}.
+   * The file is read as UTF-8, gunzipped first if its name ends with {@code .gz}.
    *
    * @param f The {@link File} that references the model to be read.
    *
@@ -45,20 +47,22 @@ public class PlainTextFileDataReader implements DataReader {
   public PlainTextFileDataReader(File f) throws IOException {
     if (f.getName().endsWith(".gz")) {
       input = new BufferedReader(new InputStreamReader(new BufferedInputStream(
-          new GZIPInputStream(new BufferedInputStream(new FileInputStream(f))))));
+          new GZIPInputStream(new BufferedInputStream(new FileInputStream(f)))), StandardCharsets.UTF_8));
     }
     else {
-      input = new BufferedReader(new InputStreamReader(new BufferedInputStream(new FileInputStream(f))));
+      input = new BufferedReader(new InputStreamReader(new BufferedInputStream(new FileInputStream(f)),
+          StandardCharsets.UTF_8));
     }
   }
 
   /**
    * Initializes a {@link PlainTextFileDataReader} via a {@link InputStream}.
+   * The stream is read as UTF-8.
    *
    * @param in The {@link InputStream} that references the file to be read.
    */
   public PlainTextFileDataReader(InputStream in) {
-    input = new BufferedReader(new InputStreamReader(in));
+    input = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
   }
 
   /**
