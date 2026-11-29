@@ -25,12 +25,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
@@ -161,6 +165,12 @@ public abstract class AbstractDL implements AutoCloseable {
    *     sets {@code normalizer.lowercase} must agree with it.
    *
    * @throws OrtException Thrown if the {@code model} cannot be loaded.
+   * @throws UnsatisfiedLinkError Thrown if ONNX Runtime's native library cannot be loaded. If
+   *     the classpath bundles no ONNX Runtime native library for the detected operating system
+   *     and architecture, the error names them and points to the ONNX Runtime platforms section
+   *     of the manual, with the loader error as its cause.
+   * @throws NoClassDefFoundError Thrown if ONNX Runtime's static initialization failed, in this
+   *     or an earlier call, with the same guidance on a platform the classpath does not bundle.
    * @throws IOException Thrown if the {@code model} or {@code vocabulary} cannot be read.
    * @throws InvalidFormatException Thrown if a JSON {@code vocabulary} is malformed, has an
    *     unsupported layout, or sets {@code normalizer.lowercase} to the other value than
@@ -177,7 +187,7 @@ public abstract class AbstractDL implements AutoCloseable {
     try {
       ParamChecks.requireNonNullArg(model, "model");
       ParamChecks.requireNonNullArg(vocabulary, "vocabulary");
-      this.env = OrtEnvironment.getEnvironment();
+      this.env = initializeNative(OrtEnvironment::getEnvironment);
       final OrtSession createdSession = env.createSession(model.getPath(), sessionOptions);
       try {
         final Vocabulary loaded = readVocabFile(vocabulary);
@@ -241,6 +251,12 @@ public abstract class AbstractDL implements AutoCloseable {
    * @throws IllegalArgumentException Thrown if {@code inferenceOptions} is {@code null}, its
    *     split sizes are invalid, see {@link #validateSplitOptions(int, int)}, or it requests a GPU
    *     with a negative device id.
+   * @throws UnsatisfiedLinkError Thrown if ONNX Runtime's native library cannot be loaded. If
+   *     the classpath bundles no ONNX Runtime native library for the detected operating system
+   *     and architecture, the error names them and points to the ONNX Runtime platforms section
+   *     of the manual, with the loader error as its cause.
+   * @throws NoClassDefFoundError Thrown if ONNX Runtime's static initialization failed, in this
+   *     or an earlier call, with the same guidance on a platform the classpath does not bundle.
    */
   protected static OrtSession.SessionOptions sessionOptions(final InferenceOptions inferenceOptions)
       throws OrtException {
@@ -249,7 +265,8 @@ public abstract class AbstractDL implements AutoCloseable {
     if (inferenceOptions.isGpu()) {
       ParamChecks.requireNonNegative(inferenceOptions.getGpuDeviceId(), "gpuDeviceId");
     }
-    final OrtSession.SessionOptions sessionOptions = new OrtSession.SessionOptions();
+    final OrtSession.SessionOptions sessionOptions =
+        initializeNative(OrtSession.SessionOptions::new);
     if (inferenceOptions.isGpu()) {
       try {
         // addCUDA needs ONNX Runtime's default logger, which exists once an environment does.
@@ -261,6 +278,133 @@ public abstract class AbstractDL implements AutoCloseable {
       }
     }
     return sessionOptions;
+  }
+
+  /**
+   * Runs an ONNX Runtime operation that may load the native library, adding platform guidance
+   * when it fails on a platform the classpath bundles no native library for.
+   *
+   * @param nativeOperation The operation to run.
+   * @param <T> The result type.
+   * @return The operation result.
+   * @throws UnsatisfiedLinkError Thrown if the native library cannot be loaded.
+   * @throws NoClassDefFoundError Thrown if ONNX Runtime's static initialization failed.
+   */
+  private static <T> T initializeNative(final Supplier<T> nativeOperation) {
+    return initializeNative(nativeOperation,
+        System.getProperty("os.name"), System.getProperty("os.arch"));
+  }
+
+  /**
+   * Runs an ONNX Runtime operation, using the given platform for the failure guidance. An
+   * error on a platform the classpath bundles a native library for is rethrown unchanged,
+   * because its message, such as a missing system library, is the useful one.
+   *
+   * @param nativeOperation The operation to run.
+   * @param osName The operating system name, as in the {@code os.name} system property.
+   * @param architecture The processor architecture, as in the {@code os.arch} system property.
+   * @param <T> The result type.
+   * @return The operation result.
+   * @throws UnsatisfiedLinkError Thrown if the native library cannot be loaded.
+   * @throws NoClassDefFoundError Thrown if ONNX Runtime's static initialization failed. On a
+   *     bundled platform the first failure surfaces as the original
+   *     {@link ExceptionInInitializerError}.
+   */
+  static <T> T initializeNative(final Supplier<T> nativeOperation, final String osName,
+                                final String architecture) {
+    try {
+      return nativeOperation.get();
+    } catch (UnsatisfiedLinkError e) {
+      if (bundlesNativeLibrary(osName, architecture)) {
+        throw e;
+      }
+      throw withCause(new UnsatisfiedLinkError(unbundledPlatformMessage(osName, architecture)), e);
+    } catch (ExceptionInInitializerError | NoClassDefFoundError e) {
+      if (!isFailedInitialization(e) || bundlesNativeLibrary(osName, architecture)) {
+        throw e;
+      }
+      throw withCause(new NoClassDefFoundError(unbundledPlatformMessage(osName, architecture)), e);
+    }
+  }
+
+  /**
+   * Tells whether an error, or one of its causes, reports a failed static initializer or
+   * native library load, as opposed to a class that is missing from the classpath.
+   *
+   * @param error The error to inspect.
+   * @return {@code true} if the cause chain holds an {@link ExceptionInInitializerError} or an
+   *     {@link UnsatisfiedLinkError}.
+   */
+  private static boolean isFailedInitialization(final Throwable error) {
+    final Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+    for (Throwable t = error; t != null && seen.add(t); t = t.getCause()) {
+      if (t instanceof ExceptionInInitializerError || t instanceof UnsatisfiedLinkError) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Tells whether the classpath holds the ONNX Runtime JNI library for a platform, at the
+   * resource path ONNX Runtime extracts it from. The operating system and architecture names
+   * are mapped the way {@code ai.onnxruntime.OnnxRuntime} maps them.
+   *
+   * @param osName The operating system name, as in the {@code os.name} system property.
+   * @param architecture The processor architecture, as in the {@code os.arch} system property.
+   * @return {@code true} if the classpath bundles the JNI library for the platform.
+   */
+  static boolean bundlesNativeLibrary(final String osName, final String architecture) {
+    if (osName == null || architecture == null) {
+      return false;
+    }
+    final String os = StringUtil.toLowerCase(osName);
+    final String library;
+    final String platform;
+    if (os.contains("mac") || os.contains("darwin")) {
+      platform = "osx";
+      library = "libonnxruntime4j_jni.dylib";
+    } else if (os.startsWith("win")) {
+      platform = "win";
+      library = "onnxruntime4j_jni.dll";
+    } else if (os.contains("nux")) {
+      platform = "linux";
+      library = "libonnxruntime4j_jni.so";
+    } else {
+      return false;
+    }
+    String arch = StringUtil.toLowerCase(architecture);
+    if (arch.equals("amd64") || arch.equals("x86_64")) {
+      arch = "x64";
+    }
+    return OrtEnvironment.class.getResource(
+        "/ai/onnxruntime/native/" + platform + "-" + arch + "/" + library) != null;
+  }
+
+  /**
+   * Builds the guidance for a platform the classpath bundles no native library for.
+   *
+   * @param osName The operating system name.
+   * @param architecture The processor architecture.
+   * @return The diagnostic message.
+   */
+  private static String unbundledPlatformMessage(final String osName, final String architecture) {
+    return "The ONNX Runtime on the classpath has no native library for " + osName + "/"
+        + architecture + "; see ONNX Runtime platforms in the Apache OpenNLP manual for the "
+        + "platforms opennlp-dl and opennlp-dl-gpu run on.";
+  }
+
+  /**
+   * Sets the cause of a new error.
+   *
+   * @param error The new error.
+   * @param cause The error it replaces.
+   * @param <E> The error type.
+   * @return The {@code error}.
+   */
+  private static <E extends Error> E withCause(final E error, final Throwable cause) {
+    error.initCause(cause);
+    return error;
   }
 
   /**
