@@ -49,7 +49,9 @@ public class Factory {
   private static final Pattern SPANISH = Pattern.compile("^[0-9a-záéíóúüýñA-ZÁÉÍÓÚÝÑ]+$");
 
   // From: https://en.wikipedia.org/wiki/Catalan_orthography#Spelling_patterns
-  private static final Pattern CATALAN = Pattern.compile("^[0-9a-zàèéíïòóúüçA-ZÀÈÉÍÏÒÓÚÜÇ]+$");
+  // U+00B7 MIDDLE DOT (punt volat) of the geminated L (l\u00B7l) may follow the first character.
+  private static final Pattern CATALAN = Pattern.compile(
+      "^[0-9a-zàèéíïòóúüçA-ZÀÈÉÍÏÒÓÚÜÇ][0-9a-zàèéíïòóúüçA-ZÀÈÉÍÏÒÓÚÜÇ\u00B7]*$");
   
   /**
    * Gets the alphanumeric pattern for a language.
