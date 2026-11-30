@@ -25,6 +25,7 @@ Welcome to Apache OpenNLP!
 [![Contributors](https://img.shields.io/github/contributors/apache/opennlp)](https://github.com/apache/opennlp/graphs/contributors)
 [![GitHub pull requests](https://img.shields.io/github/issues-pr-raw/apache/opennlp.svg)](https://github.com/apache/opennlp/pulls)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/apache/opennlp/badge)](https://api.securityscorecards.dev/projects/github.com/apache/opennlp)
+[![CI CO2eq](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/apache/opennlp/badges/badge.json)](https://github.com/DigitalPebble/aspen)
 
 The Apache OpenNLP library is a machine learning based toolkit for the processing of natural language text.
 
