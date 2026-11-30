@@ -411,4 +411,18 @@ public class BilouNameFinderSequenceValidatorTest {
     Assertions.assertTrue(validator.validSequence(1, inputSequence, outcomesSequence, UNIT_A));
   }
 
+  /**
+   * Start, Continue at the last token of a sentence => Valid
+   * <p>
+   * The validator decides from the previous outcomes alone: it receives {@code i} and
+   * {@code inputSequence} but does not compare them, so a Continue on the last token is accepted.
+   * The span it leaves open is closed by {@link BilouCodec#decode(java.util.List)} instead.
+   */
+  @Test
+  void testContinueAsLastLabelOfSentence() {
+    String[] inputSequence = new String[] {"TypeA", "TypeA"};
+    String[] outcomesSequence = new String[] {START_A};
+    Assertions.assertTrue(validator.validSequence(1, inputSequence, outcomesSequence, CONTINUE_A));
+  }
+
 }
