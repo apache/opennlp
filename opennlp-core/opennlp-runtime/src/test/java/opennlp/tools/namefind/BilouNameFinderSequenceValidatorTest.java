@@ -414,9 +414,9 @@ public class BilouNameFinderSequenceValidatorTest {
   /**
    * Start, Continue at the last token of a sentence => Valid
    * <p>
-   * The validator judges one candidate outcome at a time and never learns that a token is the
-   * last one, so it cannot reject a sequence that ends on a Continue. The span such a sequence
-   * leaves open is closed by {@link BilouCodec#decode(java.util.List)} instead.
+   * The validator decides from the previous outcomes alone: it receives {@code i} and
+   * {@code inputSequence} but does not compare them, so a Continue on the last token is accepted.
+   * The span it leaves open is closed by {@link BilouCodec#decode(java.util.List)} instead.
    */
   @Test
   void testContinueAsLastLabelOfSentence() {
