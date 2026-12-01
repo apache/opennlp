@@ -249,7 +249,7 @@ public class SentenceVectorsDL extends AbstractDL implements TextEmbedder {
     } catch (final OrtException | RuntimeException e) {
       try {
         super.close();
-      } catch (final OrtException closeFailure) {
+      } catch (final OrtException | RuntimeException closeFailure) {
         e.addSuppressed(closeFailure);
       }
       throw e;

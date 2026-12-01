@@ -973,8 +973,10 @@ public abstract class AbstractDL implements AutoCloseable {
    * @throws OrtException Thrown if closing the session fails in the native layer. Closing
    *     the session options is still attempted. If that also fails, the options exception
    *     is attached with {@link Throwable#addSuppressed(Throwable)}.
-   * @throws RuntimeException Thrown if closing the session options fails and closing the
-   *     session did not.
+   * @throws RuntimeException Thrown if closing the session fails with an unchecked
+   *     exception. That exception is rethrown, and a failure from closing the session
+   *     options is attached with {@link Throwable#addSuppressed(Throwable)}. Also thrown
+   *     if closing the session options fails and closing the session did not.
    */
   @Override
   public void close() throws OrtException {

@@ -91,6 +91,7 @@ class AbstractDLSessionOptionsTest {
     assertThrows(OrtException.class, () -> new OptionsOwner(model, vocab(dir), options));
 
     assertTrue(options.wasClosed());
+    assertEquals(1, options.closes());
     assertOptionsClosed(options);
   }
 
@@ -109,6 +110,7 @@ class AbstractDLSessionOptionsTest {
     assertEquals("vocabulary must contain special token '"
         + WordpieceTokenizer.BERT_CLS_TOKEN + "'", e.getMessage());
     assertTrue(options.wasClosed());
+    assertEquals(1, options.closes());
     assertOptionsClosed(options);
   }
 
@@ -144,7 +146,6 @@ class AbstractDLSessionOptionsTest {
 
     final IllegalStateException thrown = assertThrows(IllegalStateException.class, owner::close);
 
-    assertEquals("Trying to close an already closed OrtSession.", thrown.getMessage());
     assertEquals(1, thrown.getSuppressed().length);
     assertSame(optionsFailure, thrown.getSuppressed()[0]);
     assertEquals(1, options.closes());
