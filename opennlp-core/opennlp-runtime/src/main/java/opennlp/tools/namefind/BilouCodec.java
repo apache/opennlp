@@ -96,6 +96,8 @@ public class BilouCodec implements SequenceCodec<String> {
 
     for (Span name : names) {
 
+      // An empty span covers no tokens and adds no outcome, the way
+      // Span#spansToStrings converts it to an empty string.
       if (name.length() == 0) {
         continue;
       }
