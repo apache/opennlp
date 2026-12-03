@@ -14,7 +14,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package opennlp.dl;
 
 import org.junit.jupiter.api.Test;
@@ -26,14 +25,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AbstractDLNativeLibraryErrorTest {
 
-  // The JVM running this test loads ONNX Runtime from the test classpath, so its own
-  // platform is one the classpath bundles.
-  private static final String HOST_OS = System.getProperty("os.name");
-  private static final String HOST_ARCH = System.getProperty("os.arch");
+  // Both ONNX Runtime artifacts bundle a native library for Linux x86-64.
+  private static final String BUNDLED_OS = "Linux";
+  private static final String BUNDLED_ARCH = "amd64";
 
   // No ONNX Runtime artifact bundles a native library for FreeBSD.
   private static final String UNBUNDLED_OS = "FreeBSD";
   private static final String UNBUNDLED_ARCH = "amd64";
+
+  private static final String LOADER_MESSAGE = "no onnxruntime in java.library.path";
 
   @Test
   void returnsTheOperationResult() {
@@ -43,7 +43,7 @@ class AbstractDLNativeLibraryErrorTest {
 
   @Test
   void addsPlatformGuidanceWhenTheClasspathBundlesNoNativeLibrary() {
-    final UnsatisfiedLinkError original = new UnsatisfiedLinkError("no onnxruntime in java.library.path");
+    final UnsatisfiedLinkError original = new UnsatisfiedLinkError(LOADER_MESSAGE);
 
     final UnsatisfiedLinkError wrapped = assertThrows(UnsatisfiedLinkError.class,
         () -> AbstractDL.initializeNative(() -> {
@@ -54,6 +54,7 @@ class AbstractDLNativeLibraryErrorTest {
     assertTrue(wrapped.getMessage().contains(UNBUNDLED_OS + "/" + UNBUNDLED_ARCH),
         wrapped.getMessage());
     assertTrue(wrapped.getMessage().contains("ONNX Runtime platforms"), wrapped.getMessage());
+    assertTrue(wrapped.getMessage().contains(LOADER_MESSAGE), wrapped.getMessage());
   }
 
   @Test
@@ -64,14 +65,17 @@ class AbstractDLNativeLibraryErrorTest {
     assertSame(original, assertThrows(UnsatisfiedLinkError.class,
         () -> AbstractDL.initializeNative(() -> {
           throw original;
-        }, HOST_OS, HOST_ARCH)));
+        }, BUNDLED_OS, BUNDLED_ARCH)));
   }
 
   @Test
-  void recognizesTheBundledHostPlatform() {
-    assertTrue(AbstractDL.bundlesNativeLibrary(HOST_OS, HOST_ARCH));
+  void recognizesBundledPlatforms() {
+    assertTrue(AbstractDL.bundlesNativeLibrary(BUNDLED_OS, BUNDLED_ARCH));
+    assertTrue(AbstractDL.bundlesNativeLibrary(BUNDLED_OS, "x86_64"));
     assertFalse(AbstractDL.bundlesNativeLibrary(UNBUNDLED_OS, UNBUNDLED_ARCH));
     assertFalse(AbstractDL.bundlesNativeLibrary("Linux", "riscv64"));
+    assertFalse(AbstractDL.bundlesNativeLibrary(null, BUNDLED_ARCH));
+    assertFalse(AbstractDL.bundlesNativeLibrary(BUNDLED_OS, null));
   }
 
   @Test
@@ -114,7 +118,7 @@ class AbstractDLNativeLibraryErrorTest {
     assertSame(original, assertThrows(ExceptionInInitializerError.class,
         () -> AbstractDL.initializeNative(() -> {
           throw original;
-        }, HOST_OS, HOST_ARCH)));
+        }, BUNDLED_OS, BUNDLED_ARCH)));
   }
 
   @Test

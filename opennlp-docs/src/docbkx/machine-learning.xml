@@ -201,7 +201,9 @@ try (TextEmbedder embedder = providers.select(spec).create(spec)) {
 			To compute the vectors on a GPU, depend on <code>opennlp-dl-gpu</code> in place of
 			<code>opennlp-dl</code> and pass <code>InferenceOptions</code> to
 			<code>SentenceVectorsDL</code>. The modules use ONNX Runtime, whose Java artifacts
-			bundle native libraries for these operating-system and architecture combinations:
+			bundle native libraries for these operating-system and architecture combinations. The
+			table applies to all models in these modules, including <code>NameFinderDL</code> and
+			<code>DocumentCategorizerDL</code>:
 		</para>
 		<table xml:id="tools.ml.text-embeddings.onnx-platforms">
 			<title>ONNX Runtime platforms</title>
@@ -250,8 +252,9 @@ try (TextEmbedder embedder = providers.select(spec).create(spec)) {
 			Other operating-system and architecture combinations are not bundled by these ONNX Runtime
 			artifacts. On such a platform, the <code>UnsatisfiedLinkError</code> or
 			<code>NoClassDefFoundError</code> from the constructor names the detected operating system
-			and architecture and refers to this table. GPU inference needs the CUDA and cuDNN versions
-			that the ONNX Runtime release lists; see the <ulink
+			and architecture, refers to this table and ends with the original loader error. GPU
+			inference needs the CUDA and cuDNN versions that the ONNX Runtime release lists; see the
+			<ulink
 			url="https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html#requirements">CUDA
 			execution provider requirements</ulink>. On platforms where the GPU artifact has no native
 			library, use <code>opennlp-dl</code> for CPU inference when its native library is available.
@@ -261,10 +264,9 @@ try (TextEmbedder embedder = providers.select(spec).create(spec)) {
 			device id is rejected with an <code>IllegalArgumentException</code>. A lower case setting
 			in the options takes precedence over the <code>lowerCase</code> argument. On a GPU,
 			<code>embedAll</code> pads each batch to its longest text by default, if the vocabulary
-			has a padding token, because
-			one wide inference is faster there than many narrow ones; a model with a
-			<code>sentence_embedding</code> output is not padded by default, because it may ignore
-			the attention mask and then padding changes the vectors. Pass
+			has a padding token, because one wide inference is faster there than many narrow ones;
+			a model with a <code>sentence_embedding</code> output is not padded by default, because
+			it may ignore the attention mask and then padding changes the vectors. Pass
 			<code>SentenceVectorsOptions</code> to select pooling, normalization, the maximum token
 			length and an explicit <code>PaddingStrategy</code>. <code>PaddingStrategy.AUTO</code>
 			selects the device and model default; <code>null</code> is rejected.

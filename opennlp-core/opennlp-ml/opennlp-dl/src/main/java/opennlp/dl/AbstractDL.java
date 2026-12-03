@@ -168,7 +168,7 @@ public abstract class AbstractDL implements AutoCloseable {
    * @throws UnsatisfiedLinkError Thrown if ONNX Runtime's native library cannot be loaded. If
    *     the classpath bundles no ONNX Runtime native library for the detected operating system
    *     and architecture, the error names them and points to the ONNX Runtime platforms section
-   *     of the manual, with the loader error as its cause.
+   *     of the manual, followed by the loader error, which is also its cause.
    * @throws NoClassDefFoundError Thrown if ONNX Runtime's static initialization failed, in this
    *     or an earlier call, with the same guidance on a platform the classpath does not bundle.
    * @throws IOException Thrown if the {@code model} or {@code vocabulary} cannot be read.
@@ -254,7 +254,7 @@ public abstract class AbstractDL implements AutoCloseable {
    * @throws UnsatisfiedLinkError Thrown if ONNX Runtime's native library cannot be loaded. If
    *     the classpath bundles no ONNX Runtime native library for the detected operating system
    *     and architecture, the error names them and points to the ONNX Runtime platforms section
-   *     of the manual, with the loader error as its cause.
+   *     of the manual, followed by the loader error, which is also its cause.
    * @throws NoClassDefFoundError Thrown if ONNX Runtime's static initialization failed, in this
    *     or an earlier call, with the same guidance on a platform the classpath does not bundle.
    */
@@ -298,7 +298,10 @@ public abstract class AbstractDL implements AutoCloseable {
   /**
    * Runs an ONNX Runtime operation, using the given platform for the failure guidance. An
    * error on a platform the classpath bundles a native library for is rethrown unchanged,
-   * because its message, such as a missing system library, is the useful one.
+   * because its message, such as a missing system library, is the useful one. On other
+   * platforms the guidance is followed by the original message, so the reason a library
+   * given through {@code onnxruntime.native.path} or {@code java.library.path} failed
+   * stays visible. Package-private for tests.
    *
    * @param nativeOperation The operation to run.
    * @param osName The operating system name, as in the {@code os.name} system property.
@@ -318,12 +321,14 @@ public abstract class AbstractDL implements AutoCloseable {
       if (bundlesNativeLibrary(osName, architecture)) {
         throw e;
       }
-      throw withCause(new UnsatisfiedLinkError(unbundledPlatformMessage(osName, architecture)), e);
+      throw withCause(
+          new UnsatisfiedLinkError(unbundledPlatformMessage(osName, architecture, e)), e);
     } catch (ExceptionInInitializerError | NoClassDefFoundError e) {
       if (!isFailedInitialization(e) || bundlesNativeLibrary(osName, architecture)) {
         throw e;
       }
-      throw withCause(new NoClassDefFoundError(unbundledPlatformMessage(osName, architecture)), e);
+      throw withCause(
+          new NoClassDefFoundError(unbundledPlatformMessage(osName, architecture, e)), e);
     }
   }
 
@@ -348,7 +353,8 @@ public abstract class AbstractDL implements AutoCloseable {
   /**
    * Tells whether the classpath holds the ONNX Runtime JNI library for a platform, at the
    * resource path ONNX Runtime extracts it from. The operating system and architecture names
-   * are mapped the way {@code ai.onnxruntime.OnnxRuntime} maps them.
+   * are mapped to the names of the platform directories in the ONNX Runtime jars.
+   * Package-private for tests.
    *
    * @param osName The operating system name, as in the {@code os.name} system property.
    * @param architecture The processor architecture, as in the {@code os.arch} system property.
@@ -386,12 +392,14 @@ public abstract class AbstractDL implements AutoCloseable {
    *
    * @param osName The operating system name.
    * @param architecture The processor architecture.
-   * @return The diagnostic message.
+   * @param cause The original error.
+   * @return The diagnostic message, followed by the original error.
    */
-  private static String unbundledPlatformMessage(final String osName, final String architecture) {
+  private static String unbundledPlatformMessage(final String osName, final String architecture,
+                                                 final Throwable cause) {
     return "The ONNX Runtime on the classpath has no native library for " + osName + "/"
         + architecture + "; see ONNX Runtime platforms in the Apache OpenNLP manual for the "
-        + "platforms opennlp-dl and opennlp-dl-gpu run on.";
+        + "platforms opennlp-dl and opennlp-dl-gpu run on. Original error: " + cause;
   }
 
   /**
