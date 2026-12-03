@@ -132,6 +132,8 @@ public class SentenceVectorsDL extends AbstractDL implements TextEmbedder {
    * @param vocabulary The file name of the vocabulary file for the model.
    *
    * @throws OrtException Thrown if the {@code model} cannot be loaded.
+   * @throws UnsatisfiedLinkError Thrown if ONNX Runtime's native library cannot be loaded.
+   * @throws NoClassDefFoundError Thrown if ONNX Runtime's static initialization failed.
    * @throws IOException Thrown if errors occurred loading the {@code model} or {@code vocabulary}.
    * @throws opennlp.tools.util.InvalidFormatException Thrown if a JSON {@code vocabulary}
    *     is malformed, has an unsupported layout, or sets a lower casing that disagrees with
@@ -155,6 +157,8 @@ public class SentenceVectorsDL extends AbstractDL implements TextEmbedder {
    *     stripping during tokenization), {@code false} for cased models.
    *
    * @throws OrtException Thrown if the {@code model} cannot be loaded.
+   * @throws UnsatisfiedLinkError Thrown if ONNX Runtime's native library cannot be loaded.
+   * @throws NoClassDefFoundError Thrown if ONNX Runtime's static initialization failed.
    * @throws IOException Thrown if errors occurred loading the {@code model} or {@code vocabulary}.
    * @throws opennlp.tools.util.InvalidFormatException Thrown if a JSON {@code vocabulary}
    *     is malformed, has an unsupported layout, or sets a lower casing that disagrees with
@@ -184,6 +188,8 @@ public class SentenceVectorsDL extends AbstractDL implements TextEmbedder {
    *     {@code maxLength} is less than {@code 2}, or if the model has no output of shape
    *     {@code [batch, hidden]} or {@code [batch, tokens, hidden]}.
    * @throws OrtException Thrown if the {@code model} cannot be loaded.
+   * @throws UnsatisfiedLinkError Thrown if ONNX Runtime's native library cannot be loaded.
+   * @throws NoClassDefFoundError Thrown if ONNX Runtime's static initialization failed.
    * @throws IOException Thrown if errors occurred loading the {@code model} or {@code vocabulary}.
    * @throws opennlp.tools.util.InvalidFormatException Thrown if a JSON {@code vocabulary}
    *     is malformed, has an unsupported layout, or sets a lower casing that disagrees with
@@ -218,6 +224,8 @@ public class SentenceVectorsDL extends AbstractDL implements TextEmbedder {
    *     {@code [batch, tokens, hidden]}, or if padding is requested without a vocabulary padding
    *     token.
    * @throws OrtException Thrown if the model cannot be loaded, the output dimension probe fails,
+   * @throws UnsatisfiedLinkError Thrown if ONNX Runtime's native library cannot be loaded.
+   * @throws NoClassDefFoundError Thrown if ONNX Runtime's static initialization failed.
    *     or the requested GPU is unavailable. ONNX Runtime does not fall back to the CPU.
    * @throws IOException Thrown if the model or vocabulary cannot be read.
    * @throws opennlp.tools.util.InvalidFormatException Thrown if a JSON vocabulary is malformed,

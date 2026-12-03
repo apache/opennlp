@@ -136,6 +136,8 @@ public class NameFinderDL extends AbstractDL implements OffsetMappingNameFinder 
    * @param sentenceDetector The {@link SentenceDetector} to be used.
    *
    * @throws OrtException Thrown if the {@code model} cannot be loaded.
+   * @throws UnsatisfiedLinkError Thrown if ONNX Runtime's native library cannot be loaded.
+   * @throws NoClassDefFoundError Thrown if ONNX Runtime's static initialization failed.
    * @throws IOException Thrown if errors occurred loading the {@code model} or {@code vocabulary}.
    * @throws opennlp.tools.util.InvalidFormatException Thrown if a JSON {@code vocabulary}
    *     is malformed, has an unsupported layout, or sets a lower casing that disagrees with
@@ -163,6 +165,8 @@ public class NameFinderDL extends AbstractDL implements OffsetMappingNameFinder 
    * @param sentenceDetector The {@link SentenceDetector} to be used.
    *
    * @throws OrtException Thrown if the {@code model} cannot be loaded.
+   * @throws UnsatisfiedLinkError Thrown if ONNX Runtime's native library cannot be loaded.
+   * @throws NoClassDefFoundError Thrown if ONNX Runtime's static initialization failed.
    * @throws IOException Thrown if errors occurred loading the {@code model} or {@code vocabulary}.
    * @throws opennlp.tools.util.InvalidFormatException Thrown if a JSON {@code vocabulary}
    *     is malformed, has an unsupported layout, or sets a lower casing that disagrees with

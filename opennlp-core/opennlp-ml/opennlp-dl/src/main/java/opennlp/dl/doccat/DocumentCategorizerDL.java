@@ -104,6 +104,8 @@ public class DocumentCategorizerDL extends AbstractDL implements DocumentCategor
    *                                      individual document part.
    * @param inferenceOptions              {@link InferenceOptions} to control the inference.
    * @throws OrtException Thrown if the {@code model} cannot be loaded.
+   * @throws UnsatisfiedLinkError Thrown if ONNX Runtime's native library cannot be loaded.
+   * @throws NoClassDefFoundError Thrown if ONNX Runtime's static initialization failed.
    * @throws IOException  Thrown if errors occurred loading the {@code model} or {@code vocabulary}.
    * @throws InvalidFormatException Thrown if a JSON {@code vocabulary} is malformed, has an
    *     unsupported layout, or sets a lower casing that disagrees with {@code inferenceOptions}.
@@ -141,6 +143,8 @@ public class DocumentCategorizerDL extends AbstractDL implements DocumentCategor
    *                                      individual document part.
    * @param inferenceOptions              {@link InferenceOptions} to control the inference.
    * @throws OrtException Thrown if the {@code model} cannot be loaded.
+   * @throws UnsatisfiedLinkError Thrown if ONNX Runtime's native library cannot be loaded.
+   * @throws NoClassDefFoundError Thrown if ONNX Runtime's static initialization failed.
    * @throws IOException  Thrown if errors occurred loading the {@code model}, the
    *     {@code vocabulary}, or the {@code config}.
    * @throws InvalidFormatException Thrown if a JSON {@code vocabulary} is malformed, has an
