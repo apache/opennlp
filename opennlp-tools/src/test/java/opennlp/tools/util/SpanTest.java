@@ -17,8 +17,13 @@
 
 package opennlp.tools.util;
 
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Tests for the {@link Span} class.
@@ -327,5 +332,48 @@ public class SpanTest {
   @Test
   void testStartLargerThanEnd() {
     Assertions.assertThrows(IllegalArgumentException.class, () -> new Span(100, 50));
+  }
+
+  private static Stream<Arguments> spansWithEmptyOnes() {
+    // token spans over {"Once", "upon", "a"} and the same spans as characters over "Once upon a"
+    return Stream.of(
+        Arguments.of(new Span[] {new Span(0, 0)}, new Span[] {new Span(0, 0)},
+            new String[] {""}),
+        Arguments.of(new Span[] {new Span(1, 1)}, new Span[] {new Span(5, 5)},
+            new String[] {""}),
+        Arguments.of(new Span[] {new Span(3, 3)}, new Span[] {new Span(11, 11)},
+            new String[] {""}),
+        Arguments.of(new Span[] {new Span(0, 2), new Span(2, 2), new Span(2, 3)},
+            new Span[] {new Span(0, 9), new Span(10, 10), new Span(10, 11)},
+            new String[] {"Once upon", "", "a"}));
+  }
+
+  /**
+   * Test that an empty span gives an empty string in both the token and the
+   * {@link CharSequence} variant.
+   */
+  @ParameterizedTest
+  @MethodSource("spansWithEmptyOnes")
+  void testSpansToStringsWithEmptySpan(Span[] tokenSpans, Span[] charSpans, String[] expected) {
+    String[] tokens = {"Once", "upon", "a"};
+    Assertions.assertArrayEquals(expected, Span.spansToStrings(tokenSpans, tokens),
+        "token variant");
+    Assertions.assertArrayEquals(expected, Span.spansToStrings(charSpans, "Once upon a"),
+        "CharSequence variant");
+  }
+
+  /**
+   * Test that a span after the end of the input is refused by both variants, even when empty.
+   */
+  @Test
+  void testSpansToStringsOutsideInput() {
+    String[] tokens = {"Once", "upon", "a"};
+    Assertions.assertThrows(IllegalArgumentException.class,
+        () -> Span.spansToStrings(new Span[] {new Span(5, 5)}, tokens), "token variant");
+    Assertions.assertThrows(IllegalArgumentException.class,
+        () -> Span.spansToStrings(new Span[] {new Span(2, 4)}, tokens), "token variant");
+    Assertions.assertThrows(IllegalArgumentException.class,
+        () -> Span.spansToStrings(new Span[] {new Span(15, 15)}, "Once upon a"),
+        "CharSequence variant");
   }
 }
