@@ -1,0 +1,81 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+# Exclusions for Apache RAT, read by the apache-rat-plugin of every module (pom.xml) and by
+# Apache Trusted Releases (https://releases.apache.org), which runs RAT at the top directory of
+# the source archive. The '**/' prefix lets a pattern match relative to a module and to the archive.
+
+**/src/license/NOTICE.template
+**/src/test/resources/opennlp/tools/*/*.txt
+**/src/test/resources/opennlp/tools/*/*.sample
+**/src/test/resources/opennlp/tools/*/*.train
+**/src/test/resources/opennlp/tools/parser/en_head_rules
+**/src/test/resources/opennlp/tools/parser/es_head_rules
+**/src/test/resources/opennlp/tools/parser/parser.train
+**/src/test/resources/opennlp/tools/parser/test.parse
+**/src/test/resources/opennlp/tools/postag/AnnotatedSentences.txt
+**/src/test/resources/opennlp/tools/sentdetect/Sentences.txt
+**/src/test/resources/opennlp/tools/tokenize/token.train
+**/src/main/java/opennlp/tools/ml/maxent/AllEnglishAffixes.txt
+**/src/test/resources/data/opennlp/maxent/io/rvfes-bug-data-broken.txt
+**/src/test/resources/data/opennlp/maxent/io/rvfes-bug-data-ok.txt
+**/src/test/resources/data/opennlp/maxent/real-valued-weights-training-data.txt
+**/src/test/resources/data/opennlp/maxent/repeat-weighting-training-data.txt
+**/src/test/resources/data/ppa/bitstrings
+**/src/test/resources/data/ppa/devset
+**/src/test/resources/data/ppa/test
+**/src/test/resources/data/ppa/training
+**/src/test/resources/data/ppa/NOTICE
+**/src/test/resources/opennlp/tools/doccat/DoccatSample.txt
+**/src/test/resources/opennlp/tools/languagemodel/sentences.txt
+**/src/test/resources/opennlp/tools/lemmatizer/trial.old.tsv
+**/src/test/resources/opennlp/tools/lemmatizer/output.txt
+**/src/test/resources/opennlp/tools/cmdline/languagemodel/sentences_set_1.txt
+**/src/test/resources/opennlp/tools/cmdline/languagemodel/sentences_set_2.txt
+
+# head rule files, format does not allow an Apache header
+**/lang/en/parser/en-head_rules
+**/lang/es/parser/es-head-rules
+**/src/test/resources/*.txt
+**/src/test/resources/*.info
+
+# other licence
+**/src/main/java/opennlp/tools/stemmer/snowball/*.java
+
+# opennlp-dl tiny ONNX test model (project-generated binary, see gen_tiny_vectors_model.py next to it)
+**/src/test/resources/opennlp/dl/vectors/tiny-vectors.onnx
+
+# test fixtures and expected outputs (data files, no Apache header possible)
+**/src/test/resources/opennlp/tools/util/wordvector/glove-example-*.txt
+**/src/test/resources/opennlp/tools/cmdline/languagemodel/origin_of_text_samples.txt
+**/src/test/resources/opennlp/tools/ml/maxent/football.dat
+**/src/test/resources/opennlp/tools/lemmatizer/*.dict
+**/src/test/resources/opennlp/tools/lemmatizer/trial.old-insufficient.tsv
+**/src/test/resources/opennlp/dl/vocab-plain.txt
+
+# corpus format samples read by the format tests (data files, no Apache header possible)
+**/src/test/resources/opennlp/tools/formats/ad/ad.sample
+**/src/test/resources/opennlp/tools/formats/brat/brat-ann.conf
+**/src/test/resources/opennlp/tools/formats/brat/*.ann
+**/src/test/resources/opennlp/tools/formats/brat/*.txt
+**/src/test/resources/opennlp/tools/formats/conllu/*.conllu
+**/src/test/resources/opennlp/tools/formats/irishsentencebank/*.xml
+**/src/test/resources/opennlp/tools/formats/leipzig/samples/**
+**/src/test/resources/opennlp/tools/formats/masc/fakeMASC*
+**/src/test/resources/opennlp/tools/formats/moses/*.sample
+**/src/test/resources/opennlp/tools/formats/nkjp/*.xml
+**/src/test/resources/opennlp/tools/formats/ontonotes/ontonotes-sample-*
