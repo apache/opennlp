@@ -249,7 +249,7 @@ public class SentenceVectorsDL extends AbstractDL implements TextEmbedder {
     } catch (final OrtException | RuntimeException e) {
       try {
         super.close();
-      } catch (final OrtException closeFailure) {
+      } catch (final OrtException | RuntimeException closeFailure) {
         e.addSuppressed(closeFailure);
       }
       throw e;
@@ -423,8 +423,9 @@ public class SentenceVectorsDL extends AbstractDL implements TextEmbedder {
   }
 
   /**
-   * Closes the ONNX session. An {@link OrtException} from the session is rethrown as the cause
-   * of an {@link UncheckedIOException}.
+   * Closes the ONNX session and the session options it was created with. An
+   * {@link OrtException} from the session is rethrown as the cause of an
+   * {@link UncheckedIOException}.
    */
   @Override
   public void close() {
