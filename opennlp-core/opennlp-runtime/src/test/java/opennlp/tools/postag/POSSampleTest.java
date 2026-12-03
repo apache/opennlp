@@ -28,6 +28,8 @@ import java.io.ObjectOutputStream;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import opennlp.tools.util.InvalidFormatException;
 
@@ -141,16 +143,6 @@ public class POSSampleTest {
     Assertions.fail();
   }
 
-  // --- Tests for parse(String, char) with custom separator ---
-
-  /**
-   * Tests that the default separator ('_') constant is accessible and correct.
-   */
-  @Test
-  void testDefaultSeparatorChar() {
-    Assertions.assertEquals('_', POSSample.DEFAULT_SEPARATOR_CHAR);
-  }
-
   /**
    * Tests that parse(String, char) with the default separator ('_') produces
    * the same result as the zero-arg overload.
@@ -216,14 +208,11 @@ public class POSSampleTest {
   /**
    * Tests that parse(String, char) rejects whitespace separator characters.
    */
-  @Test
-  void testParseWithWhitespaceSeparatorThrows() {
+  @ParameterizedTest
+  @ValueSource(chars = {' ', '\t', '\u00A0'})
+  void testParseWithWhitespaceSeparatorThrows(char separator) {
     Assertions.assertThrows(IllegalArgumentException.class,
-        () -> POSSample.parse("the DT", ' '));
-    Assertions.assertThrows(IllegalArgumentException.class,
-        () -> POSSample.parse("the\tDT", '\t'));
-    Assertions.assertThrows(IllegalArgumentException.class,
-        () -> POSSample.parse("the\u00A0DT", '\u00A0'));
+        () -> POSSample.parse("the" + separator + "DT", separator));
   }
 
   /**

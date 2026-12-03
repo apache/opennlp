@@ -63,8 +63,8 @@ public class WordTagSampleStreamFactory extends
     return new WordTagSampleStream(lineStream, separator);
   }
 
-  private static char parseSeparator(String separatorParam) {
-    if (separatorParam == null || separatorParam.length() != 1) {
+  private char parseSeparator(String separatorParam) {
+    if (separatorParam.length() != 1) {
       throw new TerminateToolException(1,
           "Separator must be a single character, got: '" + separatorParam + "'");
     }

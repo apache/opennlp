@@ -59,11 +59,12 @@ public class WordTagSampleStream extends FilterObjectStream<String, POSSample> {
    *                  Samples are still serialized with {@code '_'} via
    *                  {@link POSSample#toString()}.
    * @throws IllegalArgumentException Thrown if {@code separator} is a whitespace character.
+   * @since 3.1.0
    */
   public WordTagSampleStream(ObjectStream<String> sentences, char separator) {
     super(sentences);
     if (StringUtil.isWhitespace(separator)) {
-      throw new IllegalArgumentException("Separator character must not be whitespace!");
+      throw new IllegalArgumentException(POSSample.ERR_WHITESPACE_SEPARATOR);
     }
     this.separator = separator;
   }

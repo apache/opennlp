@@ -34,8 +34,12 @@ public class POSSample implements Sample {
 
   /**
    * The default separator character between a word token and its POS tag ({@code '_'}).
+   *
+   * @since 3.1.0
    */
   public static final char DEFAULT_SEPARATOR_CHAR = '_';
+
+  static final String ERR_WHITESPACE_SEPARATOR = "Separator character must not be whitespace!";
 
   private static final long serialVersionUID = -5782784526335651421L;
   private final List<String> sentence;
@@ -166,6 +170,10 @@ public class POSSample implements Sample {
 
   /**
    * Parses a {@code sentenceString} using the default separator character ({@code '_'}).
+   * <p>
+   * Since 3.1.0, tokens that leave an empty word or tag (such as {@code "_NN"} or
+   * {@code "word_"}) are rejected with {@link InvalidFormatException}, so stream callers
+   * like {@code WordTagSampleStream} skip sentences containing such tokens with a warning.
    *
    * @param sentenceString The sentence to be parsed.
    * @return A valid {@link POSSample} result.
@@ -199,10 +207,11 @@ public class POSSample implements Sample {
    * @throws InvalidFormatException Thrown if a token does not contain {@code separator}
    *         or if splitting on {@code separator} leaves an empty word or tag.
    * @throws IllegalArgumentException Thrown if {@code separator} is a whitespace character.
+   * @since 3.1.0
    */
   public static POSSample parse(String sentenceString, char separator) throws InvalidFormatException {
     if (StringUtil.isWhitespace(separator)) {
-      throw new IllegalArgumentException("Separator character must not be whitespace!");
+      throw new IllegalArgumentException(ERR_WHITESPACE_SEPARATOR);
     }
 
     String[] tokenTags = WhitespaceTokenizer.INSTANCE.tokenize(sentenceString);
@@ -211,7 +220,6 @@ public class POSSample implements Sample {
     String[] tags = new String[tokenTags.length];
 
     for (int i = 0; i < tokenTags.length; i++) {
-      // Use char-based lastIndexOf to avoid java.util.regex (forbidden in production code).
       int split = tokenTags[i].lastIndexOf(separator);
 
       if (split == -1) {
