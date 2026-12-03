@@ -94,12 +94,26 @@ public abstract class AbstractDL implements AutoCloseable {
   private static final String ROBERTA_PAD_TOKEN = "<pad>";
 
   protected final OrtEnvironment env;
+
+  /**
+   * The ONNX session. Subclasses must run it through {@link #withSession(SessionCall)}, so that
+   * {@link #close()} never frees it during a run.
+   */
   protected final OrtSession session;
   protected final SubwordTokenizer tokenizer;
   protected final Map<String, Integer> vocab;
 
   private final OrtSession.SessionOptions ownedSessionOptions;
+
+  /** Set by the first {@link #close()}, after which new runs are rejected. */
   private final AtomicBoolean closed = new AtomicBoolean();
+
+  /**
+   * Whether the session and its options were freed. Only accessed while the write lock of
+   * {@link #sessionLock} is held, so a {@link #close()} that could not get the lock leaves it
+   * {@code false} and a later call can still free them.
+   */
+  private boolean released;
 
   /**
    * Read-locked by every {@link OrtSession#run} call and write-locked by {@link #close()}, so
@@ -113,7 +127,7 @@ public abstract class AbstractDL implements AutoCloseable {
    * @param <T> The type of the result.
    */
   @FunctionalInterface
-  @Internal(since = "3.0.0")
+  @Internal(since = "3.1.0")
   protected interface SessionCall<T> {
 
     /**
@@ -730,7 +744,7 @@ public abstract class AbstractDL implements AutoCloseable {
    * @throws IllegalStateException Thrown if this instance is closed.
    * @throws OrtException Thrown if {@code call} throws it.
    */
-  @Internal(since = "3.0.0")
+  @Internal(since = "3.1.0")
   protected final <T> T withSession(final SessionCall<T> call) throws OrtException {
     final Lock lock = sessionLock.readLock();
     lock.lock();
@@ -1177,17 +1191,18 @@ public abstract class AbstractDL implements AutoCloseable {
    * every deep-learning component, so closing it here would tear down the environment
    * other live components still depend on.</p>
    *
-   * <p>This method is idempotent: calling {@code close()} more than once, or calling it on
-   * a never-used but successfully constructed instance, is a no-op after the first
-   * close attempt. {@link OrtSession#close()} and {@link OrtSession.SessionOptions#close()}
-   * are only invoked once, the session first. ONNX Runtime requires the options to stay
-   * open until every session created with them is closed.</p>
+   * <p>This method is idempotent: once the session and its options are freed, calling
+   * {@code close()} again is a no-op. {@link OrtSession#close()} and
+   * {@link OrtSession.SessionOptions#close()} are only invoked once, the session first.
+   * ONNX Runtime requires the options to stay open until every session created with them
+   * is closed.</p>
    *
    * <p>Inference that is already running when this method is called finishes first, and
    * inference started afterwards fails with an {@link IllegalStateException}. If running
-   * inference does not finish within 30 seconds, or the waiting thread is interrupted, the
-   * session and its options are left open and a warning is logged, because freeing the
-   * session during a run can crash the JVM.</p>
+   * inference does not finish within {@value #CLOSE_TIMEOUT_SECONDS} seconds, or the waiting
+   * thread is interrupted, the session and its options are left open and a warning is logged,
+   * because freeing the session during a run can crash the JVM. Calling {@code close()} again
+   * once the run has finished frees them.</p>
    *
    * @throws OrtException Thrown if closing the session fails in the native layer. Closing
    *     the session options is still attempted. If that also fails, the options exception
@@ -1199,22 +1214,26 @@ public abstract class AbstractDL implements AutoCloseable {
    */
   @Override
   public void close() throws OrtException {
-    if (!closed.compareAndSet(false, true)) {
-      return;
-    }
+    closed.set(true);
     final Lock lock = sessionLock.writeLock();
-    boolean locked = false;
     try {
-      locked = lock.tryLock(CLOSE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+      if (!lock.tryLock(CLOSE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+        // The options must stay open while the session is, so neither is closed.
+        logger.warn("Inference was still running after {} s; the ONNX session is left open.",
+            CLOSE_TIMEOUT_SECONDS);
+        return;
+      }
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
-    }
-    if (!locked) {
-      // The options must stay open while the session is, so neither is closed.
-      logger.warn("The ONNX session was not closed, because inference was still running.");
+      logger.warn("Interrupted while waiting for inference to finish; "
+          + "the ONNX session is left open.");
       return;
     }
     try {
+      if (released) {
+        return;
+      }
+      released = true;
       Exception sessionFailure = null;
       try {
         closeOwnedSession();

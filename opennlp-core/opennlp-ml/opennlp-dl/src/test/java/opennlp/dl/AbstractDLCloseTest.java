@@ -27,6 +27,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtException;
@@ -39,6 +41,8 @@ import opennlp.dl.vectors.TinyVectorModels;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -53,8 +57,12 @@ class AbstractDLCloseTest {
   @TempDir
   Path dir;
 
+  /**
+   * A {@link AbstractDL#close()} called during a run waits for the run to finish on the open
+   * session, and a run started after the close fails.
+   */
   @Test
-  void closeWaitsForRunningInference() throws Exception {
+  void testCloseWaitsForRunningInference() throws Exception {
     final TinyDL dl = tinyDL();
     final CountDownLatch running = new CountDownLatch(1);
     final CountDownLatch release = new CountDownLatch(1);
@@ -86,8 +94,9 @@ class AbstractDLCloseTest {
     assertEquals("The ONNX session is closed.", e.getMessage());
   }
 
+  /** A run started after {@link AbstractDL#close()} fails, and a second close is a no-op. */
   @Test
-  void inferenceAfterCloseFails() throws Exception {
+  void testInferenceAfterCloseFails() throws Exception {
     final TinyDL dl = tinyDL();
     dl.close();
     // A second close is still a no-op.
@@ -95,6 +104,69 @@ class AbstractDLCloseTest {
 
     assertThrows(IllegalStateException.class,
         () -> dl.run(new CountDownLatch(1), new CountDownLatch(0)));
+  }
+
+  /**
+   * When the thread waiting in {@link AbstractDL#close()} is interrupted, the close returns and
+   * leaves the session open, so the held run still completes. New runs fail right away, and a
+   * second close frees the session once the run is done.
+   */
+  @Test
+  void testInterruptedCloseLeavesSessionOpenUntilNextClose() throws Exception {
+    final TinyDL dl = tinyDL();
+    final CountDownLatch running = new CountDownLatch(1);
+    final CountDownLatch release = new CountDownLatch(1);
+    final ExecutorService executor = Executors.newSingleThreadExecutor();
+    try {
+      final Future<float[]> inference = executor.submit(() -> dl.run(running, release));
+      assertTrue(running.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
+
+      final AtomicReference<Throwable> closeFailure = new AtomicReference<>();
+      final AtomicBoolean interruptKept = new AtomicBoolean();
+      final Thread closing = new Thread(() -> {
+        try {
+          dl.close();
+          interruptKept.set(Thread.currentThread().isInterrupted());
+        } catch (OrtException | RuntimeException t) {
+          closeFailure.set(t);
+        }
+      });
+      closing.start();
+      awaitWaiting(closing);
+      closing.interrupt();
+      closing.join(TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS));
+
+      // close() returned without an exception and kept the interrupt status.
+      assertFalse(closing.isAlive());
+      assertNull(closeFailure.get());
+      assertTrue(interruptKept.get());
+      // The session is still open, but new runs are rejected.
+      assertNotNull(dl.session.getInputInfo());
+      assertThrows(IllegalStateException.class,
+          () -> dl.run(new CountDownLatch(1), new CountDownLatch(0)));
+
+      release.countDown();
+      assertArrayEquals(new float[] {2f, -4f, 8f}, inference.get(TIMEOUT_SECONDS, TimeUnit.SECONDS),
+          TinyVectorModels.DELTA);
+    } finally {
+      release.countDown();
+      executor.shutdownNow();
+    }
+
+    dl.close();
+    assertThrows(IllegalStateException.class, () -> dl.session.getInputInfo());
+  }
+
+  /**
+   * Waits until a thread is blocked, which for a thread in {@link AbstractDL#close()} means it
+   * is waiting for the session lock.
+   */
+  private static void awaitWaiting(final Thread thread) throws InterruptedException {
+    final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS);
+    while (thread.getState() != Thread.State.TIMED_WAITING) {
+      assertTrue(System.nanoTime() < deadline, "close() did not start waiting");
+      Thread.sleep(10);
+    }
   }
 
   private TinyDL tinyDL() throws IOException, OrtException {
@@ -119,7 +191,7 @@ class AbstractDLCloseTest {
      * @param release Awaited before the model runs.
      */
     float[] run(final CountDownLatch running, final CountDownLatch release) throws OrtException {
-      return withSession(session -> {
+      return withSession(ortSession -> {
         running.countDown();
         try {
           assertTrue(release.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
@@ -133,7 +205,7 @@ class AbstractDLCloseTest {
         try (OnnxTensor idTensor = OnnxTensor.createTensor(env, ids);
              OnnxTensor maskTensor = OnnxTensor.createTensor(env, ones);
              OnnxTensor typeTensor = OnnxTensor.createTensor(env, zeros);
-             OrtSession.Result result = session.run(Map.of(INPUT_IDS, idTensor,
+             OrtSession.Result result = ortSession.run(Map.of(INPUT_IDS, idTensor,
                  ATTENTION_MASK, maskTensor, TOKEN_TYPE_IDS, typeTensor))) {
           return ((float[][][]) result.get(0).getValue())[0][1];
         }
