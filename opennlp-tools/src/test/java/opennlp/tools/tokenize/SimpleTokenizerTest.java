@@ -26,6 +26,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import opennlp.tools.util.Span;
+
 /**
  * Tests for the {@link SimpleTokenizer} class.
  */
@@ -175,5 +177,51 @@ public class SimpleTokenizerTest {
     Assertions.assertArrayEquals(new String[] {"a", "b"}, mTokenizer.tokenize(input));
     mTokenizer.setKeepNewLines(true);
     Assertions.assertArrayEquals(expectedWithKeepNewLines, mTokenizer.tokenize(input));
+  }
+
+  /**
+   * Provides inputs containing retained line breaks together with the expected token spans.
+   *
+   * @return The test cases: a case name, the input text, and the expected spans.
+   */
+  static Stream<Arguments> retainedLineBreakSpans() {
+    return Stream.of(
+        Arguments.of("leading LF", "\nab",
+            new Span[] {new Span(0, 1), new Span(1, 3)}),
+        Arguments.of("leading CRLF", "\r\nab",
+            new Span[] {new Span(0, 1), new Span(1, 2), new Span(2, 4)}),
+        Arguments.of("trailing LF", "ab\n",
+            new Span[] {new Span(0, 2), new Span(2, 3)}),
+        Arguments.of("trailing CRLF", "ab\r\n",
+            new Span[] {new Span(0, 2), new Span(2, 3), new Span(3, 4)}),
+        Arguments.of("internal CRLF", "ab\r\ncd",
+            new Span[] {new Span(0, 2), new Span(2, 3), new Span(3, 4), new Span(4, 6)}),
+        Arguments.of("break after space", "ab \n cd",
+            new Span[] {new Span(0, 2), new Span(3, 4), new Span(5, 7)}),
+        Arguments.of("break after space and tab", "ab \t\ncd",
+            new Span[] {new Span(0, 2), new Span(4, 5), new Span(5, 7)}),
+        Arguments.of("consecutive breaks", "ab\n\ncd",
+            new Span[] {new Span(0, 2), new Span(2, 3), new Span(3, 4), new Span(4, 6)}),
+        Arguments.of("breaks separated by spaces", "ab \n \n cd",
+            new Span[] {new Span(0, 2), new Span(3, 4), new Span(5, 6), new Span(7, 9)}),
+        Arguments.of("only breaks", "\r\n",
+            new Span[] {new Span(0, 1), new Span(1, 2)}));
+  }
+
+  /**
+   * Tests that retained line breaks are reported at their own character offsets,
+   * including leading breaks and breaks preceded by whitespace.
+   *
+   * @param name The case name.
+   * @param input The text to tokenize.
+   * @param expected The expected token spans.
+   */
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("retainedLineBreakSpans")
+  void testRetainedLineBreakSpans(String name, String input, Span[] expected) {
+    mTokenizer.setKeepNewLines(true);
+
+    Assertions.assertArrayEquals(expected, mTokenizer.tokenizePos(input));
+    Assertions.assertArrayEquals(Span.spansToStrings(expected, input), mTokenizer.tokenize(input));
   }
 }
