@@ -46,7 +46,9 @@ public class TwentyNewsgroupSampleStreamTest {
   @Test
   void testInvalidUtf8DoesNotStopTheStream(@TempDir Path dataDir) throws IOException {
     Path category = Files.createDirectory(dataDir.resolve("rec.food"));
-    // "café ok" in ISO-8859-1: 0xE9 is not valid UTF-8
+    // "café ok" in ISO-8859-1, where é is the single byte 0xE9. In UTF-8, 0xE9 starts a
+    // three-byte sequence and must be followed by two continuation bytes (0x80-0xBF),
+    // but a space follows, so the bytes are not valid UTF-8 (RFC 3629, section 4)
     Files.write(category.resolve("1"), new byte[] {'c', 'a', 'f', (byte) 0xE9, ' ', 'o', 'k'});
 
     try (TwentyNewsgroupSampleStream stream =
