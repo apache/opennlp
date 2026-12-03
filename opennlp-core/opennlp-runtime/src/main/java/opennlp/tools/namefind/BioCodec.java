@@ -125,6 +125,11 @@ public class BioCodec implements SequenceCodec<String> {
     String[] outcomes = new String[length];
     Arrays.fill(outcomes, BioCodec.OTHER);
     for (Span name : names) {
+      // An empty span covers no tokens and adds no outcome, the way
+      // Span#spansToStrings converts it to an empty string.
+      if (name.length() == 0) {
+        continue;
+      }
       if (name.getType() == null) {
         outcomes[name.getStart()] = DEFAULT_PREFIX + BioCodec.START;
       }

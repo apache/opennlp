@@ -372,16 +372,31 @@ public class Span implements Comparable<Span>, Serializable {
 
     return tokens;
   }
-  
+
+  /**
+   * Converts an array of {@link Span spans} over tokens to an array of {@link String}.
+   * Each string is the covered tokens joined with a single space. An empty span
+   * gives {@code ""}, as with {@link #spansToStrings(Span[], CharSequence)}.
+   *
+   * @param spans The array used as input. Each span holds token indices.
+   * @param tokens The tokens the spans refer to.
+   * @return The converted array of strings, one per span.
+   * @throws IllegalArgumentException Thrown if a span ends after the last token,
+   *     as with {@link #spansToStrings(Span[], CharSequence)}.
+   */
   public static String[] spansToStrings(Span[] spans, String[] tokens) {
     String[] chunks = new String[spans.length];
     StringBuilder cb = new StringBuilder();
     for (int si = 0, sl = spans.length; si < sl; si++) {
+      if (spans[si].getEnd() > tokens.length) {
+        throw new IllegalArgumentException("The span " + spans[si]
+            + " is outside the given tokens which have length " + tokens.length + "!");
+      }
       cb.setLength(0);
       for (int ti = spans[si].getStart(); ti < spans[si].getEnd(); ti++) {
         cb.append(tokens[ti]).append(" ");
       }
-      chunks[si] = cb.substring(0, cb.length() - 1);
+      chunks[si] = cb.isEmpty() ? "" : cb.substring(0, cb.length() - 1);
     }
     return chunks;
   }
