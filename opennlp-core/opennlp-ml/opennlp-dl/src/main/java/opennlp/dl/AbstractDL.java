@@ -31,8 +31,11 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -40,6 +43,8 @@ import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import opennlp.tools.commons.Internal;
 import opennlp.tools.tokenize.SubwordPiece;
@@ -58,6 +63,11 @@ import opennlp.tools.util.normalizer.CharClass;
  * Base class for OpenNLP deep-learning classes using ONNX Runtime.
  */
 public abstract class AbstractDL implements AutoCloseable {
+
+  private static final Logger logger = LoggerFactory.getLogger(AbstractDL.class);
+
+  /** How long {@link #close()} waits for running inference before it gives up. */
+  private static final long CLOSE_TIMEOUT_SECONDS = 30;
 
   public static final String INPUT_IDS = "input_ids";
   public static final String ATTENTION_MASK = "attention_mask";
@@ -90,6 +100,31 @@ public abstract class AbstractDL implements AutoCloseable {
 
   private final OrtSession.SessionOptions ownedSessionOptions;
   private final AtomicBoolean closed = new AtomicBoolean();
+
+  /**
+   * Read-locked by every {@link OrtSession#run} call and write-locked by {@link #close()}, so
+   * the native session is never freed while a run is still using it.
+   */
+  private final ReentrantReadWriteLock sessionLock = new ReentrantReadWriteLock();
+
+  /**
+   * A unit of work that uses the ONNX session, see {@link #withSession(SessionCall)}.
+   *
+   * @param <T> The type of the result.
+   */
+  @FunctionalInterface
+  @Internal(since = "3.0.0")
+  protected interface SessionCall<T> {
+
+    /**
+     * Uses the session.
+     *
+     * @param session The ONNX session.
+     * @return The result.
+     * @throws OrtException Thrown if the session fails.
+     */
+    T call(OrtSession session) throws OrtException;
+  }
 
   /**
    * A half-open range of token indices covered by one chunk.
@@ -672,14 +707,40 @@ public abstract class AbstractDL implements AutoCloseable {
       if (settings.includeTokenTypeIds()) {
         inputs.put(TOKEN_TYPE_IDS, tensor(tokens.types()));
       }
-      // getValue() copies the tensor into Java arrays, so the result can be closed safely.
-      try (OrtSession.Result result = session.run(inputs)) {
-        return result.get(0).getValue();
-      }
+      return withSession(s -> {
+        // getValue() copies the tensor into Java arrays, so the result can be closed safely.
+        try (OrtSession.Result result = s.run(inputs)) {
+          return result.get(0).getValue();
+        }
+      });
     } catch (OrtException | RuntimeException ex) {
       throw new IllegalStateException("Unable to run the ONNX model: " + ex.getMessage(), ex);
     } finally {
       inputs.values().forEach(OnnxTensor::close);
+    }
+  }
+
+  /**
+   * Runs a unit of work against the ONNX session. {@link #close()} waits for the work to finish
+   * before it frees the session, so every {@link OrtSession#run} must go through this method.
+   *
+   * @param call The work to run.
+   * @param <T> The type of the result.
+   * @return The result of {@code call}.
+   * @throws IllegalStateException Thrown if this instance is closed.
+   * @throws OrtException Thrown if {@code call} throws it.
+   */
+  @Internal(since = "3.0.0")
+  protected final <T> T withSession(final SessionCall<T> call) throws OrtException {
+    final Lock lock = sessionLock.readLock();
+    lock.lock();
+    try {
+      if (closed.get()) {
+        throw new IllegalStateException("The ONNX session is closed.");
+      }
+      return call.call(session);
+    } finally {
+      lock.unlock();
     }
   }
 
@@ -1122,6 +1183,12 @@ public abstract class AbstractDL implements AutoCloseable {
    * are only invoked once, the session first. ONNX Runtime requires the options to stay
    * open until every session created with them is closed.</p>
    *
+   * <p>Inference that is already running when this method is called finishes first, and
+   * inference started afterwards fails with an {@link IllegalStateException}. If running
+   * inference does not finish within 30 seconds, or the waiting thread is interrupted, the
+   * session and its options are left open and a warning is logged, because freeing the
+   * session during a run can crash the JVM.</p>
+   *
    * @throws OrtException Thrown if closing the session fails in the native layer. Closing
    *     the session options is still attempted. If that also fails, the options exception
    *     is attached with {@link Throwable#addSuppressed(Throwable)}.
@@ -1135,26 +1202,42 @@ public abstract class AbstractDL implements AutoCloseable {
     if (!closed.compareAndSet(false, true)) {
       return;
     }
-    Exception sessionFailure = null;
+    final Lock lock = sessionLock.writeLock();
+    boolean locked = false;
     try {
-      closeOwnedSession();
-    } catch (OrtException | RuntimeException failure) {
-      sessionFailure = failure;
+      locked = lock.tryLock(CLOSE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+    if (!locked) {
+      // The options must stay open while the session is, so neither is closed.
+      logger.warn("The ONNX session was not closed, because inference was still running.");
+      return;
     }
     try {
-      closeOwnedSessionOptions();
-    } catch (RuntimeException optionsFailure) {
-      if (sessionFailure != null) {
-        sessionFailure.addSuppressed(optionsFailure);
-      } else {
-        sessionFailure = optionsFailure;
+      Exception sessionFailure = null;
+      try {
+        closeOwnedSession();
+      } catch (OrtException | RuntimeException failure) {
+        sessionFailure = failure;
       }
-    }
-    if (sessionFailure instanceof OrtException ortException) {
-      throw ortException;
-    }
-    if (sessionFailure instanceof RuntimeException runtimeException) {
-      throw runtimeException;
+      try {
+        closeOwnedSessionOptions();
+      } catch (RuntimeException optionsFailure) {
+        if (sessionFailure != null) {
+          sessionFailure.addSuppressed(optionsFailure);
+        } else {
+          sessionFailure = optionsFailure;
+        }
+      }
+      if (sessionFailure instanceof OrtException ortException) {
+        throw ortException;
+      }
+      if (sessionFailure instanceof RuntimeException runtimeException) {
+        throw runtimeException;
+      }
+    } finally {
+      lock.unlock();
     }
   }
 
