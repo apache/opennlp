@@ -28,10 +28,14 @@ class AbstractDLNativeLibraryErrorTest {
   // Both ONNX Runtime artifacts bundle a native library for Linux x86-64.
   private static final String BUNDLED_OS = "Linux";
   private static final String BUNDLED_ARCH = "amd64";
+  // The JVM reports x86-64 as amd64 or x86_64, depending on the platform.
+  private static final String BUNDLED_ARCH_ALIAS = "x86_64";
 
   // No ONNX Runtime artifact bundles a native library for FreeBSD.
   private static final String UNBUNDLED_OS = "FreeBSD";
   private static final String UNBUNDLED_ARCH = "amd64";
+  // No ONNX Runtime artifact bundles a native library for RISC-V, also not on Linux.
+  private static final String UNBUNDLED_LINUX_ARCH = "riscv64";
 
   private static final String LOADER_MESSAGE = "no onnxruntime in java.library.path";
 
@@ -71,9 +75,9 @@ class AbstractDLNativeLibraryErrorTest {
   @Test
   void recognizesBundledPlatforms() {
     assertTrue(AbstractDL.bundlesNativeLibrary(BUNDLED_OS, BUNDLED_ARCH));
-    assertTrue(AbstractDL.bundlesNativeLibrary(BUNDLED_OS, "x86_64"));
+    assertTrue(AbstractDL.bundlesNativeLibrary(BUNDLED_OS, BUNDLED_ARCH_ALIAS));
     assertFalse(AbstractDL.bundlesNativeLibrary(UNBUNDLED_OS, UNBUNDLED_ARCH));
-    assertFalse(AbstractDL.bundlesNativeLibrary("Linux", "riscv64"));
+    assertFalse(AbstractDL.bundlesNativeLibrary(BUNDLED_OS, UNBUNDLED_LINUX_ARCH));
     assertFalse(AbstractDL.bundlesNativeLibrary(null, BUNDLED_ARCH));
     assertFalse(AbstractDL.bundlesNativeLibrary(BUNDLED_OS, null));
   }
