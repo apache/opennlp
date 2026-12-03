@@ -41,5 +41,14 @@
       <directory>../.mvn</directory>
       <outputDirectory>.mvn</outputDirectory>
     </fileSet>
+    <!-- The RAT exclusions; Apache Trusted Releases (ATR) reads them from the top directory
+         of the source archive. -->
+    <fileSet>
+      <directory>../</directory>
+      <outputDirectory>.</outputDirectory>
+      <includes>
+        <include>.rat-excludes</include>
+      </includes>
+    </fileSet>
   </fileSets>
 </assembly>
