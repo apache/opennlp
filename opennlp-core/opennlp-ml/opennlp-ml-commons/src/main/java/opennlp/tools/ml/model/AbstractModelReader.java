@@ -208,7 +208,8 @@ public abstract class AbstractModelReader {
         throw new InvalidFormatException("Outcome pattern count is negative: " + count);
       }
       if (count > NUM_PREDS - pid) {
-        throw new InvalidFormatException("Outcome pattern count exceeds remaining predicates: " + count);
+        throw new InvalidFormatException("Outcome pattern count exceeds remaining predicates: "
+            + count + " > " + (NUM_PREDS - pid));
       }
 
       //construct outcome pattern

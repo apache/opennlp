@@ -31,22 +31,32 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import opennlp.tools.util.InvalidFormatException;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AbstractModelReaderPatternCountTest {
 
   private static class TestableReader extends AbstractModelReader {
 
-    TestableReader(int predicateCount) {
-      super(new BinaryFileDataReader(new DataInputStream(new ByteArrayInputStream(new byte[0]))));
+    TestableReader(int predicateCount, int parameterCount) throws IOException {
+      super(new BinaryFileDataReader(new DataInputStream(
+          new ByteArrayInputStream(parameters(parameterCount)))));
       NUM_PREDS = predicateCount;
     }
 
     TestableReader(DataReader reader) {
       super(reader);
+    }
+
+    private static byte[] parameters(int count) throws IOException {
+      ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+      try (DataOutputStream output = new DataOutputStream(bytes)) {
+        for (int i = 0; i < count; i++) {
+          output.writeDouble(i);
+        }
+      }
+      return bytes.toByteArray();
     }
 
     @Override
@@ -64,34 +74,79 @@ class AbstractModelReaderPatternCountTest {
     }
   }
 
+  /**
+   * @return Outcome patterns for one predicate that the reader must reject, with the expected
+   *     message.
+   */
   private static Stream<Arguments> invalidPatterns() {
     return Stream.of(
-        Arguments.of(new int[][] {{-1}}, "negative"),
-        Arguments.of(new int[][] {{2}}, "exceeds"),
-        Arguments.of(new int[][] {{0}}, "do not match"),
-        Arguments.of(new int[][] {{}}, "empty"),
-        Arguments.of(new int[][] {{Integer.MAX_VALUE}}, "exceeds"),
-        Arguments.of(new int[][] {{1}, {1}}, "exceeds"));
+        Arguments.argumentSet("negative count", new int[][] {{-1}},
+            "Outcome pattern count is negative: -1"),
+        Arguments.argumentSet("count above the predicate count", new int[][] {{2}},
+            "Outcome pattern count exceeds remaining predicates: 2 > 1"),
+        Arguments.argumentSet("maximum int count", new int[][] {{Integer.MAX_VALUE}},
+            "Outcome pattern count exceeds remaining predicates: 2147483647 > 1"),
+        Arguments.argumentSet("second pattern above the remaining predicates",
+            new int[][] {{1}, {1}},
+            "Outcome pattern count exceeds remaining predicates: 1 > 0"),
+        Arguments.argumentSet("counts below the predicate count", new int[][] {{0}},
+            "Outcome pattern counts do not match predicate count: 0 != 1"),
+        Arguments.argumentSet("empty pattern", new int[][] {{}},
+            "Outcome pattern is empty"));
   }
 
+  /**
+   * Tests that invalid outcome pattern counts are rejected with an
+   * {@link InvalidFormatException} instead of a runtime exception or a missing context.
+   */
   @ParameterizedTest
   @MethodSource("invalidPatterns")
-  void rejectsInvalidPatternCounts(int[][] patterns, String message) {
+  void testRejectsInvalidPatternCounts(int[][] patterns, String message) throws IOException {
+    TestableReader reader = new TestableReader(1, 0);
     InvalidFormatException exception = assertThrows(InvalidFormatException.class,
-        () -> new TestableReader(1).parameters(patterns));
-    assertNotNull(exception.getMessage());
-    assertTrue(exception.getMessage().contains(message));
+        () -> reader.parameters(patterns));
+    assertEquals(message, exception.getMessage());
   }
 
-  @Test
-  void acceptsZeroCountAndMatchingTotal() throws IOException {
-    Context[] contexts = new TestableReader(1).parameters(new int[][] {{0}, {1}});
-    assertEquals(1, contexts.length);
-    assertNotNull(contexts[0]);
+  /**
+   * @return Valid outcome patterns with the predicate count, the number of parameters they
+   *     read, and the outcomes expected for each predicate.
+   */
+  private static Stream<Arguments> validPatterns() {
+    return Stream.of(
+        Arguments.argumentSet("one predicate without outcomes", new int[][] {{1}}, 1, 0,
+            new int[][] {{}}),
+        Arguments.argumentSet("zero count before a matching count", new int[][] {{0}, {1}}, 1, 0,
+            new int[][] {{}}),
+        Arguments.argumentSet("zero count in between", new int[][] {{1, 0}, {0, 1}, {1, 1}}, 2, 2,
+            new int[][] {{0}, {1}}),
+        Arguments.argumentSet("several predicates per pattern",
+            new int[][] {{2, 0}, {1, 0, 1}}, 3, 4,
+            new int[][] {{0}, {0}, {0, 1}}));
   }
 
+  /**
+   * Tests that outcome patterns whose counts add up to the predicate count give one context per
+   * predicate, with the outcomes of its pattern.
+   */
+  @ParameterizedTest
+  @MethodSource("validPatterns")
+  void testAcceptsMatchingPatternCounts(int[][] patterns, int predicateCount, int parameterCount,
+                                        int[][] outcomes) throws IOException {
+    Context[] contexts = new TestableReader(predicateCount, parameterCount).parameters(patterns);
+
+    assertEquals(outcomes.length, contexts.length);
+    for (int i = 0; i < contexts.length; i++) {
+      assertArrayEquals(outcomes[i], contexts[i].getOutcomes());
+    }
+  }
+
+  /**
+   * Tests that a non-numeric value in an outcome pattern is rejected with an
+   * {@link InvalidFormatException}.
+   */
   @Test
-  void rejectsNonNumericPatternCount() throws IOException {
+  void testRejectsNonNumericPatternCount() throws IOException {
     ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     try (DataOutputStream output = new DataOutputStream(bytes)) {
       output.writeInt(1);
@@ -100,6 +155,6 @@ class AbstractModelReaderPatternCountTest {
     TestableReader reader = new TestableReader(new BinaryFileDataReader(
         new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()))));
     InvalidFormatException exception = assertThrows(InvalidFormatException.class, reader::patterns);
-    assertTrue(exception.getMessage().contains("invalid"));
+    assertEquals("Invalid outcome pattern value: invalid", exception.getMessage());
   }
 }
