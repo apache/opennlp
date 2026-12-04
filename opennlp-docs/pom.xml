@@ -98,6 +98,69 @@
 							<showXslMessages>false</showXslMessages>
 						</configuration>
 					</plugin>
+					<!-- FOP writes the build time and a random ID into the PDF. Replace them with
+					     project.build.outputTimestamp and a checksum of the content, so the PDF is
+					     reproducible. The values keep their length, so the PDF offsets stay valid. -->
+					<plugin>
+						<artifactId>maven-antrun-plugin</artifactId>
+						<executions>
+							<execution>
+								<id>reproducible-pdf</id>
+								<goals>
+									<goal>run</goal>
+								</goals>
+								<phase>package</phase>
+								<configuration>
+									<target>
+										<property name="pdf.file" value="${project.build.directory}/docbkx/pdf/opennlp.pdf"/>
+										<property name="pdf.timestamp" value="${project.build.outputTimestamp}"/>
+										<!-- 2026-11-12T09:59:12Z becomes 20261112095912 and 2026-11-12T09:59:12 -->
+										<loadresource property="pdf.date">
+											<propertyresource name="pdf.timestamp"/>
+											<filterchain>
+												<tokenfilter>
+													<replaceregex pattern="^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)Z$" replace="\1\2\3\4\5\6"/>
+												</tokenfilter>
+											</filterchain>
+										</loadresource>
+										<loadresource property="pdf.xmpdate">
+											<propertyresource name="pdf.timestamp"/>
+											<filterchain>
+												<tokenfilter>
+													<replaceregex pattern="^(.{19})Z$" replace="\1"/>
+												</tokenfilter>
+											</filterchain>
+										</loadresource>
+										<fail message="project.build.outputTimestamp must look like 2026-01-31T12:00:00Z, but is ${pdf.timestamp}">
+											<condition>
+												<not>
+													<matches string="${pdf.date}" pattern="^\d{14}$"/>
+												</not>
+											</condition>
+										</fail>
+										<!-- FOP writes the time zone as +01'00' or, in UTC, as Z -->
+										<replaceregexp file="${pdf.file}" encoding="ISO-8859-1"
+											match="\(D:\d{14}[+-]\d\d'\d\d'\)" replace="(D:${pdf.date}+00'00')" flags="g"/>
+										<replaceregexp file="${pdf.file}" encoding="ISO-8859-1"
+											match="\(D:\d{14}Z\)" replace="(D:${pdf.date}Z)" flags="g"/>
+										<replaceregexp file="${pdf.file}" encoding="ISO-8859-1"
+											match="(&lt;(dc:date|xmp:CreateDate|xmp:MetadataDate|xmp:ModifyDate)&gt;)\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d"
+											replace="\1${pdf.xmpdate}+00:00" flags="g"/>
+										<replaceregexp file="${pdf.file}" encoding="ISO-8859-1"
+											match="(&lt;(dc:date|xmp:CreateDate|xmp:MetadataDate|xmp:ModifyDate)&gt;)\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"
+											replace="\1${pdf.xmpdate}Z" flags="g"/>
+										<replaceregexp file="${pdf.file}" encoding="ISO-8859-1"
+											match="/ID \[&lt;[0-9A-Fa-f]{32}&gt; &lt;[0-9A-Fa-f]{32}&gt;\]"
+											replace="/ID [&lt;00000000000000000000000000000000&gt; &lt;00000000000000000000000000000000&gt;]"/>
+										<checksum file="${pdf.file}" algorithm="MD5" property="pdf.id"/>
+										<replaceregexp file="${pdf.file}" encoding="ISO-8859-1"
+											match="/ID \[&lt;0{32}&gt; &lt;0{32}&gt;\]"
+											replace="/ID [&lt;${pdf.id}&gt; &lt;${pdf.id}&gt;]"/>
+									</target>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
 				</plugins>
 			</build>
 		</profile>

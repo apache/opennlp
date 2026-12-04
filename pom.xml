@@ -175,6 +175,8 @@
 		<!-- Build properties -->
 		<java.version>17</java.version>
 		<maven.version>3.3.9</maven.version>
+		<!-- Reproducible builds; maven-release-plugin sets it to the release time -->
+		<project.build.outputTimestamp>2026-11-12T09:59:12Z</project.build.outputTimestamp>
 		<maven.compiler.release>${java.version}</maven.compiler.release>
 		<maven.compiler.target>${java.version}</maven.compiler.target>
 		
@@ -663,10 +665,11 @@
 		<module>opennlp-uima</module>
 		<module>opennlp-morfologik-addon</module>
 		<module>opennlp-docs</module>
-		<module>opennlp-distr</module>
 		<module>opennlp-dl</module>
 		<module>opennlp-dl-gpu</module>
-        <module>opennlp-tools-models</module>
-    </modules>
+		<module>opennlp-tools-models</module>
+		<!-- Last, so that the archives contain the apidocs of opennlp-dl from this build -->
+		<module>opennlp-distr</module>
+	</modules>
 
 </project>
