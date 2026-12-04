@@ -25,13 +25,37 @@
   <baseDirectory>/apache-opennlp-${project.version}-src</baseDirectory>
   
   <fileSets>
+    <!-- The file and directory modes are set explicitly, so that the archives do not depend on
+         the umask of the machine that builds them (reproducible builds). -->
     <fileSet>
       <directory>../</directory>
+      <fileMode>644</fileMode>
+      <directoryMode>755</directoryMode>
       <excludes>
         <exclude>**/target/**</exclude>
         <exclude>**/.*/**</exclude>
         <exclude>**/pom.xml.releaseBackup</exclude>
         <exclude>**/release.properties</exclude>
+        <!-- executable files, see the next file set -->
+        <exclude>mvnw</exclude>
+        <exclude>**/bin/opennlp</exclude>
+        <exclude>**/bin/morfologik-addon</exclude>
+        <exclude>**/bin/spellcheck</exclude>
+      </excludes>
+    </fileSet>
+    <fileSet>
+      <directory>../</directory>
+      <fileMode>755</fileMode>
+      <directoryMode>755</directoryMode>
+      <includes>
+        <include>mvnw</include>
+        <include>**/bin/opennlp</include>
+        <include>**/bin/morfologik-addon</include>
+        <include>**/bin/spellcheck</include>
+      </includes>
+      <excludes>
+        <exclude>**/target/**</exclude>
+        <exclude>**/.*/**</exclude>
       </excludes>
     </fileSet>
     <!-- OPENNLP-1913: The Maven Wrapper configuration lives in a hidden directory and would
@@ -39,12 +63,16 @@
          build from a source release. -->
     <fileSet>
       <directory>../.mvn</directory>
+      <fileMode>644</fileMode>
+      <directoryMode>755</directoryMode>
       <outputDirectory>.mvn</outputDirectory>
     </fileSet>
     <!-- The RAT exclusions; Apache Trusted Releases (ATR) reads them from the top directory
          of the source archive. -->
     <fileSet>
       <directory>../</directory>
+      <fileMode>644</fileMode>
+      <directoryMode>755</directoryMode>
       <outputDirectory>.</outputDirectory>
       <includes>
         <include>.rat-excludes</include>
