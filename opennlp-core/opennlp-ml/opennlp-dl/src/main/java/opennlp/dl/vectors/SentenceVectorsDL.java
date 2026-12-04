@@ -503,21 +503,23 @@ public class SentenceVectorsDL extends AbstractDL implements TextEmbedder {
 
       inputs.put(TOKEN_TYPE_IDS, OnnxTensor.createTensor(env, LongBuffer.wrap(types), shape));
 
-      try (OrtSession.Result result = session.run(inputs)) {
-        final OnnxValue output = result.get(outputName).orElseThrow(() -> new OrtException(
-            "The model returned no output named " + outputName));
-        // getValue() copies the tensor into Java arrays, so the result can be closed safely.
-        final Object value = output.getValue();
-        final float[][] vectors = new float[batch.length][];
-        for (int b = 0; b < batch.length; b++) {
-          vectors[b] = pooledOutput ? ((float[][]) value)[b]
-              : pool(((float[][][]) value)[b], batch[b].mask());
-          if (normalize) {
-            scaleToUnitLength(vectors[b]);
+      return withSession(s -> {
+        try (OrtSession.Result result = s.run(inputs)) {
+          final OnnxValue output = result.get(outputName).orElseThrow(() -> new OrtException(
+              "The model returned no output named " + outputName));
+          // getValue() copies the tensor into Java arrays, so the result can be closed safely.
+          final Object value = output.getValue();
+          final float[][] vectors = new float[batch.length][];
+          for (int b = 0; b < batch.length; b++) {
+            vectors[b] = pooledOutput ? ((float[][]) value)[b]
+                : pool(((float[][][]) value)[b], batch[b].mask());
+            if (normalize) {
+              scaleToUnitLength(vectors[b]);
+            }
           }
+          return vectors;
         }
-        return vectors;
-      }
+      });
     } finally {
       inputs.values().forEach(OnnxTensor::close);
     }
