@@ -248,6 +248,8 @@
 		<!-- Build properties -->
 		<java.version>21</java.version>
 		<maven.version>3.9.0</maven.version>
+		<!-- Reproducible builds; maven-release-plugin sets it to the release time -->
+		<project.build.outputTimestamp>2026-11-12T09:37:41Z</project.build.outputTimestamp>
 		<maven.compiler.release>${java.version}</maven.compiler.release>
 		<maven.compiler.target>${java.version}</maven.compiler.target>
 		

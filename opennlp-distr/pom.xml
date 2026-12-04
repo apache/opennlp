@@ -178,6 +178,12 @@
                    Right now only javadoc files are too long.
                -->
               <tarLongFileMode>posix</tarLongFileMode>
+              <!-- Reproducible builds: a tar archive stores the owner of each file, which would
+                   otherwise be the user and group that run the build. -->
+              <overrideUid>0</overrideUid>
+              <overrideGid>0</overrideGid>
+              <overrideUserName>root</overrideUserName>
+              <overrideGroupName>root</overrideGroupName>
 
               <finalName>apache-opennlp-${project.version}</finalName>
             </configuration>
