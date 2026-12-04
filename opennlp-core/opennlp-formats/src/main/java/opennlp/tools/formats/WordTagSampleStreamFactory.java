@@ -17,12 +17,16 @@
 
 package opennlp.tools.formats;
 
+import opennlp.tools.cmdline.ArgumentParser.OptionalParameter;
+import opennlp.tools.cmdline.ArgumentParser.ParameterDescription;
 import opennlp.tools.cmdline.StreamFactoryRegistry;
+import opennlp.tools.cmdline.TerminateToolException;
 import opennlp.tools.cmdline.params.BasicFormatParams;
 import opennlp.tools.commons.Internal;
 import opennlp.tools.postag.POSSample;
 import opennlp.tools.postag.WordTagSampleStream;
 import opennlp.tools.util.ObjectStream;
+import opennlp.tools.util.StringUtil;
 
 /**
  * <b>Note:</b>
@@ -33,6 +37,13 @@ public class WordTagSampleStreamFactory extends
         AbstractSampleStreamFactory<POSSample, WordTagSampleStreamFactory.Parameters> {
 
   public interface Parameters extends BasicFormatParams {
+
+    @OptionalParameter(defaultValue = "_")
+    @ParameterDescription(valueName = "char",
+        description = "non-whitespace character used to separate a word from its POS tag "
+            + "(must not appear in any tag; samples are still written out with '_'), "
+            + "default is '_'.")
+    String getSeparator();
   }
 
   public static void registerFactory() {
@@ -46,8 +57,22 @@ public class WordTagSampleStreamFactory extends
 
   @Override
   public ObjectStream<POSSample> create(String[] args) {
+    Parameters params = validateBasicFormatParameters(args, Parameters.class);
+    char separator = parseSeparator(params.getSeparator());
     ObjectStream<String> lineStream = readData(args, Parameters.class);
-    return new WordTagSampleStream(lineStream);
+    return new WordTagSampleStream(lineStream, separator);
+  }
+
+  private char parseSeparator(String separatorParam) {
+    if (separatorParam.length() != 1) {
+      throw new TerminateToolException(1,
+          "Separator must be a single character, got: '" + separatorParam + "'");
+    }
+    char separator = separatorParam.charAt(0);
+    if (StringUtil.isWhitespace(separator)) {
+      throw new TerminateToolException(1, "Separator must not be a whitespace character!");
+    }
+    return separator;
   }
 
 }

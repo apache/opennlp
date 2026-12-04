@@ -26,22 +26,47 @@ import org.slf4j.LoggerFactory;
 import opennlp.tools.util.FilterObjectStream;
 import opennlp.tools.util.InvalidFormatException;
 import opennlp.tools.util.ObjectStream;
+import opennlp.tools.util.StringUtil;
 
 /**
  * A {@link FilterObjectStream stream filter} which reads a sentence per line that contains
- * words and tags in {@code word_tag} format and outputs a {@link POSSample} objects.
+ * words and tags in {@code word<separator>tag} format and outputs {@link POSSample} objects.
+ * The separator character defaults to {@link POSSample#DEFAULT_SEPARATOR_CHAR} ({@code '_'}),
+ * must not be whitespace, and must not appear in any POS tag. Parsed {@link POSSample} objects
+ * are still written out with {@code '_'} via {@link POSSample#toString()}.
  */
 public class WordTagSampleStream extends FilterObjectStream<String, POSSample> {
 
   private static final Logger logger = LoggerFactory.getLogger(WordTagSampleStream.class);
 
+  private final char separator;
+
   /**
-   * Initializes a {@link POSSample} instance.
+   * Initializes a {@link WordTagSampleStream} using the default separator ({@code '_'}).
    *
    * @param sentences The {@link ObjectStream sentences} to wrap.
    */
   public WordTagSampleStream(ObjectStream<String> sentences) {
+    this(sentences, POSSample.DEFAULT_SEPARATOR_CHAR);
+  }
+
+  /**
+   * Initializes a {@link WordTagSampleStream} with a configurable separator character.
+   *
+   * @param sentences The {@link ObjectStream sentences} to wrap.
+   * @param separator The character used to separate a word token from its POS tag.
+   *                  Must not be a whitespace character and must not occur in any POS tag.
+   *                  Samples are still serialized with {@code '_'} via
+   *                  {@link POSSample#toString()}.
+   * @throws IllegalArgumentException Thrown if {@code separator} is a whitespace character.
+   * @since 3.1.0
+   */
+  public WordTagSampleStream(ObjectStream<String> sentences, char separator) {
     super(sentences);
+    if (StringUtil.isWhitespace(separator)) {
+      throw new IllegalArgumentException(POSSample.ERR_WHITESPACE_SEPARATOR);
+    }
+    this.separator = separator;
   }
 
   /**
@@ -64,7 +89,7 @@ public class WordTagSampleStream extends FilterObjectStream<String, POSSample> {
     if (sentence != null) {
       POSSample sample;
       try {
-        sample = POSSample.parse(sentence);
+        sample = POSSample.parse(sentence, separator);
       } catch (InvalidFormatException e) {
         logger.warn("Error during parsing, ignoring sentence: {}", sentence, e);
         sample = new POSSample(new String[]{}, new String[]{});
