@@ -1,0 +1,92 @@
+Hi folks,
+
+I'd like to call a vote on releasing the following artifacts as
+Apache {{PROJECT_NAME}} {{VERSION}}. This vote is being conducted using a
+Beta version of the Apache Trusted Releases (ATR) platform.
+Please report any bugs or issues to the ASF Tooling team.
+
+[Add a summary to highlight notable changes]
+
+Thank you to everyone who contributed to this release, including all of
+our users and the people who submitted bug reports, contributed code or
+documentation enhancements.
+
+The release was made using the OpenNLP release process, documented on the
+website:
+
+  https://opennlp.apache.org/release.html
+
+The page of the release candidate from ATR revision {{REVISION}},
+which includes the source and binary archives, can be found at:
+
+  {{REVIEW_URL}}
+
+The file manifest for ATR revision {{REVISION}}, including file digests,
+can be found at:
+
+  {{MANIFEST_URL}}
+
+The release artifacts are signed with one or more OpenPGP keys from:
+
+  {{KEYS_FILE}}
+{{COMMIT_PARAGRAPH}}{{FIRST_ROUND_THREAD}}
+The release was made from the git tag opennlp-{{VERSION}}:
+
+  https://github.com/apache/opennlp/releases/tag/opennlp-{{VERSION}}
+
+Tag hash: [the hash of the tag commit]
+
+The Nexus staging repository is here:
+
+  https://repository.apache.org/content/repositories/orgapacheopennlp-[REPO_NUM]
+
+To use it in a Maven build, set the OpenNLP version to {{VERSION}} and add
+the repository to your settings.xml or pom.xml:
+
+  <repositories>
+    <repository>
+      <id>opennlp-{{VERSION}}-rc</id>
+      <name>Testing OpenNLP {{VERSION}} release candidate</name>
+      <url>https://repository.apache.org/content/repositories/orgapacheopennlp-[REPO_NUM]</url>
+    </repository>
+  </repositories>
+
+Release notes:
+
+  [Link to the GitHub release notes]
+
+The results of the eval tests for the tag can be found here:
+
+  https://ci-builds.apache.org/job/OpenNLP/job/eval-tests-releases/[BUILD_NUM]/
+
+Checklist for reference:
+
+[ ] Both source (tar.gz/zip) and binary artifacts (tar.gz/zip) are present,
+    along with .asc and .sha512 files for each.
+[ ] PGP signatures are valid for the release artifacts using the KEYS file.
+[ ] SHA512 checksums are correct and verified.
+[ ] LICENSE and NOTICE files exist and are accurate.
+[ ] No unexpected binary files in the source release.
+[ ] All source files have appropriate ASF headers (excluding generated files
+    and legacy files).
+[ ] Build completes successfully from source and the instructions to do so
+    are clear.
+
+When voting, please list the actions taken to verify the release.
+
+Please vote on releasing these packages as Apache OpenNLP {{VERSION}}:
+
+[ ] +1 Release this package
+[ ] +0 Abstain
+[ ] -1 Do not release this package (please provide specific comments)
+
+{{VOTE_INSTRUCTIONS}}
+
+The vote is open for at least {{DURATION}} hours. Only votes from the
+OpenNLP PMC are binding, but everyone is welcome to check the release
+candidate and vote. The vote passes if at least three binding +1 votes are
+cast.
+
+{{RELEASE_CHECKLIST}}
+Thanks,
+{{YOUR_FULL_NAME}} ({{YOUR_ASF_ID}})

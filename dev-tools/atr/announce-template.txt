@@ -1,0 +1,36 @@
+The Apache {{COMMITTEE}} team is pleased to announce the release of
+Apache {{PROJECT_NAME}} {{VERSION}}.
+
+The Apache OpenNLP library is a machine learning based toolkit for the
+processing of natural language text. It supports the most common NLP
+tasks, such as tokenization, sentence segmentation, part-of-speech
+tagging, named entity extraction, chunking, and parsing. You can read more
+about Apache OpenNLP on the project website:
+
+  {{HOMEPAGE}}
+
+The binary and source distributions are listed on our download page:
+
+  {{DOWNLOAD_PAGE}}
+
+They are also available from the Apache download area:
+
+  {{DOWNLOAD_URL}}
+
+The OpenNLP library is distributed by Maven Central as well. See the Maven
+dependency page for more details:
+
+  https://opennlp.apache.org/maven-dependency.html
+
+Changes in this version:
+
+[Add the main changes of this release]
+
+For a complete list of fixed bugs and improvements please see the
+RELEASE_NOTES file included in the distribution. Please let us know [1] if
+you encounter any problems.
+
+On behalf of the Apache {{COMMITTEE}} team,
+{{YOUR_FULL_NAME}} ({{YOUR_ASF_ID}})
+
+[1] {{BUG_DATABASE}}

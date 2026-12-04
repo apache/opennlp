@@ -96,3 +96,6 @@
 **/src/test/resources/opennlp/tools/formats/moses/*.sample
 **/src/test/resources/opennlp/tools/formats/nkjp/*.xml
 **/src/test/resources/opennlp/tools/formats/ontonotes/ontonotes-sample-*
+
+# ATR email templates, sent as the body of the vote and announce emails (no license header)
+dev-tools/atr/*-template.txt
