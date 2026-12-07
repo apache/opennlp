@@ -64,7 +64,7 @@ public class WordTagSampleStream extends FilterObjectStream<String, POSSample> {
   public WordTagSampleStream(ObjectStream<String> sentences, char separator) {
     super(sentences);
     if (StringUtil.isWhitespace(separator)) {
-      throw new IllegalArgumentException(POSSample.ERR_WHITESPACE_SEPARATOR);
+      throw new IllegalArgumentException("Separator character must not be whitespace!");
     }
     this.separator = separator;
   }

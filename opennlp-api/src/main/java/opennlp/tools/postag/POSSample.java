@@ -39,8 +39,6 @@ public class POSSample implements Sample {
    */
   public static final char DEFAULT_SEPARATOR_CHAR = '_';
 
-  static final String ERR_WHITESPACE_SEPARATOR = "Separator character must not be whitespace!";
-
   private static final long serialVersionUID = -5782784526335651421L;
   private final List<String> sentence;
   private final List<String> tags;
@@ -211,7 +209,7 @@ public class POSSample implements Sample {
    */
   public static POSSample parse(String sentenceString, char separator) throws InvalidFormatException {
     if (StringUtil.isWhitespace(separator)) {
-      throw new IllegalArgumentException(ERR_WHITESPACE_SEPARATOR);
+      throw new IllegalArgumentException("Separator character must not be whitespace!");
     }
 
     String[] tokenTags = WhitespaceTokenizer.INSTANCE.tokenize(sentenceString);
