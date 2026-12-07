@@ -18,6 +18,8 @@
 package opennlp.dl;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -95,5 +97,27 @@ public class InferenceOptionsValidationTest {
   @Test
   void testInferenceSettingsRejectNullOptions() {
     assertThrows(IllegalArgumentException.class, () -> AbstractDL.InferenceSettings.from(null));
+  }
+
+  /** Checks that the setter rejects a negative thread count and keeps the previous value. */
+  @ParameterizedTest
+  @ValueSource(ints = {-1, Integer.MIN_VALUE})
+  void testNegativeIntraOpNumThreadsIsRejected(int threads) {
+    final InferenceOptions options = new InferenceOptions();
+    final IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        () -> options.setIntraOpNumThreads(threads));
+    assertEquals("intraOpNumThreads must not be negative", e.getMessage());
+    assertEquals(0, options.getIntraOpNumThreads());
+  }
+
+  /** Checks that the setter rejects a negative limit and keeps the previous value. */
+  @ParameterizedTest
+  @ValueSource(ints = {-1, Integer.MIN_VALUE})
+  void testNegativeMaxConcurrentInferencesIsRejected(int limit) {
+    final InferenceOptions options = new InferenceOptions();
+    final IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        () -> options.setMaxConcurrentInferences(limit));
+    assertEquals("maxConcurrentInferences must not be negative", e.getMessage());
+    assertEquals(0, options.getMaxConcurrentInferences());
   }
 }

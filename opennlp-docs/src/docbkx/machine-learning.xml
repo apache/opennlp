@@ -286,6 +286,27 @@ try (TextEmbedder embedder = providers.select(spec).create(spec)) {
 			unpadded batches on a GPU. <code>InferenceOptions</code> supplies the session settings
 			separately.
 		</para>
+		<para>
+			<code>InferenceOptions.setIntraOpNumThreads(int)</code> sets the number of threads ONNX
+			Runtime uses within an operator. The default of 0 uses one thread per physical core; see
+			the <ulink
+			url="https://onnxruntime.ai/docs/performance/tune-performance/threading.html">ONNX Runtime
+			threading documentation</ulink>.
+			<code>InferenceOptions.setMaxConcurrentInferences(int)</code> limits how many inferences
+			one <code>SentenceVectorsDL</code> runs at once; further callers wait. The default of 0
+			allows one per available processor. Both setters reject negative values.
+		</para>
+		<para>
+			Each concurrent inference uses one direct buffer, which is kept for reuse until the
+			instance is closed. A buffer holds three inputs of 8 bytes per token position and an
+			output of 4 bytes per position and dimension. A batch has at most 16384 positions, unless
+			a single text is longer. A model with 1024 dimensions, such as <ulink
+			url="https://huggingface.co/intfloat/e5-large-v2">e5-large-v2</ulink>, therefore needs up
+			to 16384 * (3 * 8 + 1024 * 4) bytes, about 67 MB per buffer. Set a limit that fits the
+			direct memory of the JVM, see <code>-XX:MaxDirectMemorySize</code> in the <ulink
+			url="https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html">java command
+			documentation</ulink>.
+		</para>
 		<programlisting language="java"><![CDATA[InferenceOptions options = new InferenceOptions();
 options.setGpu(true);
 options.setGpuDeviceId(0);
