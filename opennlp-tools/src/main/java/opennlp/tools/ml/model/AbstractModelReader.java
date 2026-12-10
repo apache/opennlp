@@ -61,6 +61,11 @@ public abstract class AbstractModelReader {
    * The number of predicates contained in a model.
    */
   protected int NUM_PREDS;
+  /**
+   * The number of outcomes contained in a model, as read by {@link #getOutcomes()};
+   * {@code -1} until {@link #getOutcomes()} is called.
+   */
+  protected int NUM_OUTCOMES = -1;
   protected DataReader dataReader;
 
   /**
@@ -160,13 +165,13 @@ public abstract class AbstractModelReader {
    *     exceeds {@link #MAX_ENTRIES}.
    */
   protected String[] getOutcomes() throws IOException {
-    int numOutcomes = readInt();
-    if (numOutcomes < 0 || numOutcomes > MAX_ENTRIES) {
+    NUM_OUTCOMES = readInt();
+    if (NUM_OUTCOMES < 0 || NUM_OUTCOMES > MAX_ENTRIES) {
       throw new IllegalArgumentException(
-          "Outcome count " + numOutcomes + " exceeds safe limit of " + MAX_ENTRIES);
+          "Outcome count " + NUM_OUTCOMES + " exceeds safe limit of " + MAX_ENTRIES);
     }
-    String[] outcomeLabels = new String[numOutcomes];
-    for (int i = 0; i < numOutcomes; i++) outcomeLabels[i] = readUTF();
+    String[] outcomeLabels = new String[NUM_OUTCOMES];
+    for (int i = 0; i < NUM_OUTCOMES; i++) outcomeLabels[i] = readUTF();
     return outcomeLabels;
   }
 
@@ -220,14 +225,18 @@ public abstract class AbstractModelReader {
 
   /**
    * Reads the parameters from a file and populates an array of {@link Context} objects.
+   * <p>
+   * Outcome indices are checked against the number of outcomes read by {@link #getOutcomes()},
+   * and only if {@link #getOutcomes()} has been called before this method.
    * 
    * @param outcomePatterns The outcome patterns for the model. The first index refers to which
    *     outcome pattern (a set of outcomes that occurs with a context) is being specified. The
    *     second index specifies the number of contexts which use this pattern at index {@code 0},
    *     and the index of each outcome which make up this pattern in indices {@code 1-n}.
    * @return An array of {@link Context} objects.
-   * @throws InvalidFormatException Thrown if an outcome pattern count is invalid or the total
-   *     does not match the predicate count.
+   * @throws InvalidFormatException Thrown if an outcome pattern count is invalid, the total
+   *     does not match the predicate count, or, after {@link #getOutcomes()} has been called,
+   *     an outcome index is outside the range of outcomes it read.
    * @throws IOException Thrown if the model file can not be read.
    */
   protected Context[] getParameters(int[][] outcomePatterns) throws IOException {
@@ -244,6 +253,15 @@ public abstract class AbstractModelReader {
       if (count > NUM_PREDS - pid) {
         throw new InvalidFormatException("Outcome pattern count exceeds remaining predicates: "
             + count + " > " + (NUM_PREDS - pid));
+      }
+
+      if (NUM_OUTCOMES >= 0) {
+        for (int k = 1; k < pattern.length; k++) {
+          if (pattern[k] < 0 || pattern[k] >= NUM_OUTCOMES) {
+            throw new InvalidFormatException("Outcome pattern index out of range: " + pattern[k]
+                + " not in [0, " + NUM_OUTCOMES + ")");
+          }
+        }
       }
 
       //construct outcome pattern

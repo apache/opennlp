@@ -37,12 +37,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class AbstractModelReaderPatternCountTest {
 
+  private static final int OUTCOME_COUNT = 2;
+
   private static class TestableReader extends AbstractModelReader {
 
     TestableReader(int predicateCount, int parameterCount) throws IOException {
       super(new BinaryFileDataReader(new DataInputStream(
           new ByteArrayInputStream(parameters(parameterCount)))));
       NUM_PREDS = predicateCount;
+      NUM_OUTCOMES = OUTCOME_COUNT;
     }
 
     TestableReader(DataReader reader) {
@@ -72,6 +75,10 @@ class AbstractModelReaderPatternCountTest {
     int[][] patterns() throws IOException {
       return getOutcomePatterns();
     }
+
+    String[] outcomes() throws IOException {
+      return getOutcomes();
+    }
   }
 
   /**
@@ -92,7 +99,15 @@ class AbstractModelReaderPatternCountTest {
         Arguments.argumentSet("counts below the predicate count", new int[][] {{0}},
             "Outcome pattern counts do not match predicate count: 0 != 1"),
         Arguments.argumentSet("empty pattern", new int[][] {{}},
-            "Outcome pattern is empty"));
+            "Outcome pattern is empty"),
+        Arguments.argumentSet("outcome index equal to the outcome count",
+            new int[][] {{1, OUTCOME_COUNT}},
+            "Outcome pattern index out of range: " + OUTCOME_COUNT + " not in [0, "
+                + OUTCOME_COUNT + ")"),
+        Arguments.argumentSet("outcome index above the outcome count", new int[][] {{1, 0, 99}},
+            "Outcome pattern index out of range: 99 not in [0, " + OUTCOME_COUNT + ")"),
+        Arguments.argumentSet("negative outcome index", new int[][] {{1, -1}},
+            "Outcome pattern index out of range: -1 not in [0, " + OUTCOME_COUNT + ")"));
   }
 
   /**
@@ -156,5 +171,51 @@ class AbstractModelReaderPatternCountTest {
         new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()))));
     InvalidFormatException exception = assertThrows(InvalidFormatException.class, reader::patterns);
     assertEquals("Invalid outcome pattern value: invalid", exception.getMessage());
+  }
+
+  /**
+   * Tests that an outcome index read from the model is checked against the number of outcomes
+   * read by {@link AbstractModelReader#getOutcomes()}.
+   */
+  @Test
+  void testRejectsOutcomeIndexAboveReadOutcomeCount() throws IOException {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    try (DataOutputStream output = new DataOutputStream(bytes)) {
+      output.writeInt(1);
+      output.writeUTF("outcome");
+      output.writeInt(1);
+      output.writeUTF("1 99");
+      output.writeDouble(0);
+    }
+    TestableReader reader = new TestableReader(new BinaryFileDataReader(
+        new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()))));
+    reader.outcomes();
+    int[][] patterns = reader.patterns();
+    reader.NUM_PREDS = 1;
+    InvalidFormatException exception = assertThrows(InvalidFormatException.class,
+        () -> reader.parameters(patterns));
+    assertEquals("Outcome pattern index out of range: 99 not in [0, 1)", exception.getMessage());
+  }
+
+  /**
+   * Tests that outcome indices are not checked if {@link AbstractModelReader#getOutcomes()} has
+   * not been called, so readers that read outcomes their own way keep working.
+   */
+  @Test
+  void testSkipsOutcomeIndexCheckWithoutReadOutcomes() throws IOException {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    try (DataOutputStream output = new DataOutputStream(bytes)) {
+      output.writeInt(1);
+      output.writeUTF("1 99");
+      output.writeDouble(0);
+    }
+    TestableReader reader = new TestableReader(new BinaryFileDataReader(
+        new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()))));
+    int[][] patterns = reader.patterns();
+    reader.NUM_PREDS = 1;
+    Context[] contexts = reader.parameters(patterns);
+
+    assertEquals(1, contexts.length);
+    assertArrayEquals(new int[] {99}, contexts[0].getOutcomes());
   }
 }
