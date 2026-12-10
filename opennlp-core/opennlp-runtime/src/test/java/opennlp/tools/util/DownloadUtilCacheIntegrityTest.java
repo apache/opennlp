@@ -26,11 +26,23 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import opennlp.tools.chunker.ChunkerModel;
@@ -43,7 +55,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Verifies that models served from the local download home are checked against their
- * SHA-512 checksum, and that doing so does not require network access.
+ * SHA-512 checksum, and that doing so does not require network access. A model is stored in
+ * the download home only after it has been verified, also when callers request it at the
+ * same time.
  * <p>
  * The "remote" side is a {@code file:} URL inside the test's temporary directory, so these
  * tests never contact the CDN.
@@ -53,6 +67,10 @@ public class DownloadUtilCacheIntegrityTest {
   private static final String DOWNLOAD_HOME_PROPERTY = "OPENNLP_DOWNLOAD_HOME";
 
   private static final String MODEL_FILENAME = "opennlp-test-chunker.bin";
+
+  private static final int CONCURRENT_CALLERS = 8;
+  private static final int CONCURRENT_ROUNDS = 50;
+  private static final long CALLER_TIMEOUT_SECONDS = 30;
 
   /**
    * The model that gets published, downloaded, and whose checksum is the authoritative one.
@@ -199,6 +217,77 @@ public class DownloadUtilCacheIntegrityTest {
         "A legacy cached model must still load when the published checksum is unreachable");
     assertFalse(Files.exists(downloadHome.resolve(MODEL_FILENAME + ".sha512")),
         "Nothing should be stored when the published checksum could not be retrieved");
+  }
+
+  /**
+   * Callers that ask for the same model at the same time all get it. None of them may see the
+   * model under its name before it is complete and verified.
+   */
+  @RepeatedTest(CONCURRENT_ROUNDS)
+  void testConcurrentCallersAllGetTheModel() throws Exception {
+    final CountDownLatch ready = new CountDownLatch(CONCURRENT_CALLERS);
+    final CountDownLatch start = new CountDownLatch(1);
+    final List<Future<ChunkerModel>> results = new ArrayList<>();
+    final ExecutorService callers = Executors.newFixedThreadPool(CONCURRENT_CALLERS);
+    try {
+      for (int i = 0; i < CONCURRENT_CALLERS; i++) {
+        results.add(callers.submit(() -> {
+          ready.countDown();
+          start.await();
+          return DownloadUtil.downloadModel(modelUrl, ChunkerModel.class);
+        }));
+      }
+      assertTrue(ready.await(CALLER_TIMEOUT_SECONDS, TimeUnit.SECONDS), "The callers did not start");
+      start.countDown();
+      for (Future<ChunkerModel> result : results) {
+        assertNotNull(result.get(CALLER_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+      }
+    } finally {
+      callers.shutdownNow();
+    }
+    assertEquals(sha512(remoteModel), sha512(downloadHome.resolve(MODEL_FILENAME)),
+        "The cached model should be the published one");
+    try (Stream<Path> files = Files.list(downloadHome)) {
+      assertEquals(List.of(MODEL_FILENAME, MODEL_FILENAME + ".sha512"),
+          files.map(file -> file.getFileName().toString()).sorted().toList(),
+          "Only the model and its checksum file should be left in the download home");
+    }
+  }
+
+  /**
+   * The checksum file stored next to a downloaded model gets the same permissions as the
+   * model, so that every user who can read the model can also verify it.
+   */
+  @Test
+  @DisabledOnOs(OS.WINDOWS)
+  void testChecksumFileHasThePermissionsOfTheModel() throws IOException {
+    assertNotNull(DownloadUtil.downloadModel(modelUrl, ChunkerModel.class));
+
+    assertEquals(Files.getPosixFilePermissions(downloadHome.resolve(MODEL_FILENAME)),
+        Files.getPosixFilePermissions(downloadHome.resolve(MODEL_FILENAME + ".sha512")));
+  }
+
+  /**
+   * A download that ends short fails its checksum and leaves no file in the download home, so
+   * the next call downloads the model again instead of failing on the truncated copy.
+   */
+  @Test
+  void testTruncatedDownloadLeavesNoFileBehind() throws IOException {
+    final byte[] published = Files.readAllBytes(remoteModel);
+    Files.write(remoteModel, Arrays.copyOf(published, published.length / 2));
+
+    final IllegalStateException e = assertThrows(IllegalStateException.class,
+        () -> DownloadUtil.downloadModel(modelUrl, ChunkerModel.class),
+        "A truncated download must fail its checksum");
+    assertTrue(e.getMessage().startsWith("SHA512 checksum validation failed for " + MODEL_FILENAME + "."),
+        "Expected a checksum failure naming the model, but got: " + e.getMessage());
+    try (Stream<Path> files = Files.list(downloadHome)) {
+      assertEquals(List.of(), files.toList(), "A failed download must leave no file behind");
+    }
+
+    Files.write(remoteModel, published);
+    assertNotNull(DownloadUtil.downloadModel(modelUrl, ChunkerModel.class),
+        "The model must be downloaded again once the published model is complete");
   }
 
   private void copyResource(String resource, Path target) throws IOException {

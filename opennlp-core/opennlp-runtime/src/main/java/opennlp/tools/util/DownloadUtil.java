@@ -27,15 +27,22 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,6 +66,12 @@ public class DownloadUtil {
   private static final String CHECKSUM_EXTENSION = ".sha512";
   private static final String INDEX_EXTENSION = ".index.html";
   private static final String TEMP_EXTENSION = ".tmp";
+
+  /**
+   * One lock per model file, held while a caller checks whether the model is present and
+   * downloads it, so that callers in this JVM wait for a download in progress.
+   */
+  private static final ConcurrentMap<Path, Lock> DOWNLOAD_LOCKS = new ConcurrentHashMap<>();
 
   private static Map<String, Map<ModelType, URL>> availableModels;
 
@@ -134,6 +147,10 @@ public class DownloadUtil {
    * if it does not already exist. If a model to be downloaded already
    * exists in that directory, the model will not be re-downloaded, but it is
    * verified against its SHA-512 checksum before it is loaded.
+   * <p>
+   * A downloaded model is stored under its name only after it has been verified, so a
+   * download that fails leaves no file behind, and callers that request the same model at the
+   * same time each load a verified copy.
    *
    * @param url  The model's {@link URL}.
    * @param type The class of the resulting model {@link T}.
@@ -159,15 +176,21 @@ public class DownloadUtil {
     final String filename = url.toString().substring(url.toString().lastIndexOf("/") + 1);
     final Path localFile = homeDirectory.resolve(filename);
 
-    if (!Files.exists(localFile)) {
-      logger.debug("Downloading model to {}.", localFile);
-
-      try (final InputStream in = url.openStream()) {
-        Files.copy(in, localFile, StandardCopyOption.REPLACE_EXISTING);
+    final boolean download;
+    final Lock lock = DOWNLOAD_LOCKS.computeIfAbsent(localFile.toAbsolutePath().normalize(),
+        file -> new ReentrantLock());
+    lock.lock();
+    try {
+      download = !Files.exists(localFile);
+      if (download) {
+        logger.debug("Downloading model to {}.", localFile);
+        downloadVerified(url, localFile);
+        logger.debug("Download complete.");
       }
-      validateModel(url + CHECKSUM_EXTENSION, localFile);
-      logger.debug("Download complete.");
-    } else {
+    } finally {
+      lock.unlock();
+    }
+    if (!download) {
       logger.debug("Model file '{}' already exists. Skipping download.", filename);
       validateCachedModel(url + CHECKSUM_EXTENSION, localFile);
     }
@@ -205,20 +228,39 @@ public class DownloadUtil {
   }
 
   /**
-   * Validates a freshly downloaded model via the specified {@link Path downloadedModel path}
-   * and stores the expected checksum next to it, so that subsequent loads of the cached file
-   * can be verified without contacting the CDN again.
+   * Downloads a model to a temporary file next to its final location and verifies it there.
+   * Only a verified model is moved to its final location, after its checksum file has been
+   * stored next to it, so that subsequent loads of the cached file can be verified without
+   * contacting the CDN again. If a model appeared under that name meanwhile, for example from
+   * another process, the move fails and that model is verified and used instead, since other
+   * callers may already be reading it.
    *
-   * @param sha512          the url to get the sha512 hash
-   * @param downloadedModel the model file to check
-   * @throws IOException thrown if the checksum could not be retrieved or computed
-   * @throws IllegalArgumentException thrown if the checksum file is blank
-   * @throws IllegalStateException thrown if the checksum did not match
+   * @param url   The model's {@link URL}.
+   * @param model The final location of the model.
+   * @throws IOException Thrown if the model or its checksum could not be retrieved, or the
+   *                     checksum could not be computed.
+   * @throws IllegalArgumentException Thrown if the checksum file is blank.
+   * @throws IllegalStateException Thrown if the checksum did not match.
    */
-  private static void validateModel(String sha512, Path downloadedModel) throws IOException {
-    final String checksumFile = downloadChecksumFile(sha512, downloadedModel);
-    verifyChecksum(downloadedModel, parseChecksum(checksumFile));
-    storeChecksumFile(downloadedModel, checksumFile);
+  private static void downloadVerified(URL url, Path model) throws IOException {
+    final Path temporary = temporarySibling(model);
+    try {
+      try (InputStream in = url.openStream()) {
+        Files.copy(in, temporary);
+      }
+      final String checksumFile = downloadChecksumFile(url + CHECKSUM_EXTENSION, model);
+      final String expectedChecksum = parseChecksum(checksumFile);
+      verifyChecksum(temporary, model, expectedChecksum);
+      storeChecksumFile(model, checksumFile);
+      try {
+        Files.move(temporary, model);
+      } catch (FileAlreadyExistsException e) {
+        logger.debug("Model file '{}' was stored by another caller meanwhile.", model.getFileName());
+        verifyChecksum(model, model, expectedChecksum);
+      }
+    } finally {
+      deleteTemporary(temporary);
+    }
   }
 
   /**
@@ -240,7 +282,8 @@ public class DownloadUtil {
     final Path checksumFile = checksumPathFor(cachedModel);
 
     if (Files.exists(checksumFile)) {
-      verifyChecksum(cachedModel, parseChecksum(Files.readString(checksumFile, StandardCharsets.UTF_8)));
+      verifyChecksum(cachedModel, cachedModel,
+          parseChecksum(Files.readString(checksumFile, StandardCharsets.UTF_8)));
       return;
     }
 
@@ -253,7 +296,7 @@ public class DownloadUtil {
       return;
     }
 
-    verifyChecksum(cachedModel, parseChecksum(publishedChecksumFile));
+    verifyChecksum(cachedModel, cachedModel, parseChecksum(publishedChecksumFile));
     storeChecksumFile(cachedModel, publishedChecksumFile);
   }
 
@@ -294,17 +337,19 @@ public class DownloadUtil {
   /**
    * Compares the SHA-512 hash of a model file with the expected one.
    *
-   * @param model The model file.
+   * @param file The file that holds the model.
+   * @param model The location of the model, which names it in error messages.
    * @param expectedChecksum The expected hash, or {@code null} if the checksum file is blank.
-   * @throws IllegalArgumentException If the checksum file is blank.
-   * @throws IOException If the hash cannot be computed.
-   * @throws IllegalStateException If the hashes differ.
+   * @throws IllegalArgumentException Thrown if the checksum file is blank.
+   * @throws IOException Thrown if the hash cannot be computed.
+   * @throws IllegalStateException Thrown if the hashes differ.
    */
-  private static void verifyChecksum(Path model, String expectedChecksum) throws IOException {
+  private static void verifyChecksum(Path file, Path model, String expectedChecksum)
+      throws IOException {
     if (expectedChecksum == null) {
       throw new IllegalArgumentException("The checksum file for " + model.getFileName() + " is blank");
     }
-    final String actualChecksum = Checksums.hexDigest(model, Checksums.SHA_512);
+    final String actualChecksum = Checksums.hexDigest(file, Checksums.SHA_512);
     if (!actualChecksum.equalsIgnoreCase(expectedChecksum)) {
       throw new IllegalStateException("SHA512 checksum validation failed for " + model.getFileName() +
           ". Expected: " + expectedChecksum + ", but got: " + actualChecksum);
@@ -312,20 +357,77 @@ public class DownloadUtil {
   }
 
   /**
-   * Stores the published checksum file alongside the model. A failure to do so is not fatal:
-   * it only means the next load falls back to retrieving the published checksum again.
+   * Stores the published checksum file alongside the model, so that a reader never sees a
+   * partly written checksum file. A failure to do so is not fatal: it only means the next load
+   * falls back to retrieving the published checksum again. If a checksum file is already there,
+   * for example because a reader has it open while another caller stores the same file, it is
+   * kept and the failure is only logged at debug level.
    */
   private static void storeChecksumFile(Path model, String checksumFileContent) {
     final Path checksumFile = checksumPathFor(model);
     try {
-      Files.writeString(checksumFile, checksumFileContent, StandardCharsets.UTF_8);
+      writeAtomically(checksumFile, checksumFileContent);
     } catch (IOException e) {
-      logger.warn("Could not store the expected checksum at {}.", checksumFile, e);
+      if (Files.exists(checksumFile)) {
+        logger.debug("Could not replace the expected checksum at {}.", checksumFile, e);
+      } else {
+        logger.warn("Could not store the expected checksum at {}.", checksumFile, e);
+      }
     }
   }
 
   private static Path checksumPathFor(Path model) {
     return model.resolveSibling(model.getFileName() + CHECKSUM_EXTENSION);
+  }
+
+  /**
+   * Writes a text file through a temporary file in the same directory that then replaces the
+   * file, so a reader never sees a partly written file.
+   *
+   * @param target The file to write.
+   * @param content The content, written as UTF-8.
+   * @throws IOException Thrown if the file could not be written.
+   */
+  private static void writeAtomically(Path target, String content) throws IOException {
+    final Path temporary = temporarySibling(target);
+    try {
+      Files.writeString(temporary, content, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
+      try {
+        Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
+      } catch (AtomicMoveNotSupportedException e) {
+        Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+      }
+    } finally {
+      deleteTemporary(temporary);
+    }
+  }
+
+  /**
+   * Names a temporary file in the directory of a target file. The name is unique, and the file
+   * is created with the default permissions like the target, unlike
+   * {@link Files#createTempFile(Path, String, String, java.nio.file.attribute.FileAttribute[])},
+   * which makes the file readable by its owner only on POSIX file systems.
+   *
+   * @param target The target file.
+   * @return The path of the temporary file, which does not exist yet.
+   */
+  private static Path temporarySibling(Path target) {
+    return target.toAbsolutePath()
+        .resolveSibling(target.getFileName() + "." + UUID.randomUUID() + TEMP_EXTENSION);
+  }
+
+  /**
+   * Deletes a temporary file if it is left over. A failure is only logged, so it does not hide
+   * the exception of the operation that used the file.
+   *
+   * @param temporary The temporary file.
+   */
+  private static void deleteTemporary(Path temporary) {
+    try {
+      Files.deleteIfExists(temporary);
+    } catch (IOException e) {
+      logger.warn("Could not delete the temporary file {}.", temporary, e);
+    }
   }
 
   /**
@@ -428,20 +530,8 @@ public class DownloadUtil {
         return;
       }
       try {
-        final Path directory = localIndex.toAbsolutePath().getParent();
-        Files.createDirectories(directory);
-        final Path temporary =
-            Files.createTempFile(directory, localIndex.getFileName().toString(), TEMP_EXTENSION);
-        try {
-          Files.writeString(temporary, page, StandardCharsets.UTF_8);
-          try {
-            Files.move(temporary, localIndex, StandardCopyOption.ATOMIC_MOVE);
-          } catch (AtomicMoveNotSupportedException e) {
-            Files.move(temporary, localIndex, StandardCopyOption.REPLACE_EXISTING);
-          }
-        } finally {
-          Files.deleteIfExists(temporary);
-        }
+        Files.createDirectories(localIndex.toAbsolutePath().getParent());
+        writeAtomically(localIndex, page);
       } catch (IOException e) {
         logger.warn("Could not store the local copy of the model index at {}.", localIndex, e);
       }
