@@ -25,11 +25,19 @@ import java.util.Objects;
 import opennlp.tools.commons.Sample;
 import opennlp.tools.tokenize.WhitespaceTokenizer;
 import opennlp.tools.util.InvalidFormatException;
+import opennlp.tools.util.StringUtil;
 
 /**
  * Represents an pos-tagged {@link Sample sentence}.
  */
 public class POSSample implements Sample {
+
+  /**
+   * The default separator character between a word token and its POS tag ({@code '_'}).
+   *
+   * @since 3.1.0
+   */
+  public static final char DEFAULT_SEPARATOR_CHAR = '_';
 
   private static final long serialVersionUID = -5782784526335651421L;
   private final List<String> sentence;
@@ -132,6 +140,12 @@ public class POSSample implements Sample {
     return this.additionalContext;
   }
 
+  /**
+   * Formats this sample as space-separated {@code word_tag} tokens using
+   * {@link #DEFAULT_SEPARATOR_CHAR} ({@code '_'}).
+   *
+   * @return The formatted sentence string.
+   */
   @Override
   public String toString() {
 
@@ -139,7 +153,7 @@ public class POSSample implements Sample {
 
     for (int i = 0; i < getSentence().length; i++) {
       result.append(getSentence()[i]);
-      result.append('_');
+      result.append(DEFAULT_SEPARATOR_CHAR);
       result.append(getTags()[i]);
       result.append(' ');
     }
@@ -153,14 +167,50 @@ public class POSSample implements Sample {
   }
 
   /**
-   * Parses a {@code sentenceString}.
-   * 
+   * Parses a {@code sentenceString} using the default separator character ({@code '_'}).
+   * <p>
+   * Since 3.1.0, tokens that leave an empty word or tag (such as {@code "_NN"} or
+   * {@code "word_"}) are rejected with {@link InvalidFormatException}, so stream callers
+   * like {@code WordTagSampleStream} skip sentences containing such tokens with a warning.
+   *
    * @param sentenceString The sentence to be parsed.
    * @return A valid {@link POSSample} result.
    *
-   * @throws InvalidFormatException Thrown if errors occurred during parsing.
+   * @throws InvalidFormatException Thrown if a token does not contain {@code '_'} or leaves
+   *         an empty word or tag.
+   * @see #parse(String, char)
    */
   public static POSSample parse(String sentenceString) throws InvalidFormatException {
+    return parse(sentenceString, DEFAULT_SEPARATOR_CHAR);
+  }
+
+  /**
+   * Parses a {@code sentenceString} using the specified {@code separator} character
+   * to split each {@code word<separator>tag} token.
+   * <p>
+   * The last occurrence of {@code separator} in a token is used as the split point,
+   * so words that contain the separator character are handled correctly provided that
+   * {@code separator} does not occur in any POS tag. Parsed {@link POSSample} instances
+   * are still written out with {@link #DEFAULT_SEPARATOR_CHAR} ({@code '_'}) by
+   * {@link #toString()}.
+   *
+   * @param sentenceString The sentence to be parsed.
+   * @param separator      The character used to separate a word token from its POS tag.
+   *                       Must not be a whitespace character (tokens are split on whitespace
+   *                       first) and must not occur in any POS tag. Use
+   *                       {@link #DEFAULT_SEPARATOR_CHAR} ({@code '_'}) for the standard
+   *                       OpenNLP format.
+   * @return A valid {@link POSSample} result.
+   *
+   * @throws InvalidFormatException Thrown if a token does not contain {@code separator}
+   *         or if splitting on {@code separator} leaves an empty word or tag.
+   * @throws IllegalArgumentException Thrown if {@code separator} is a whitespace character.
+   * @since 3.1.0
+   */
+  public static POSSample parse(String sentenceString, char separator) throws InvalidFormatException {
+    if (StringUtil.isWhitespace(separator)) {
+      throw new IllegalArgumentException("Separator character must not be whitespace!");
+    }
 
     String[] tokenTags = WhitespaceTokenizer.INSTANCE.tokenize(sentenceString);
 
@@ -168,10 +218,15 @@ public class POSSample implements Sample {
     String[] tags = new String[tokenTags.length];
 
     for (int i = 0; i < tokenTags.length; i++) {
-      int split = tokenTags[i].lastIndexOf("_");
+      int split = tokenTags[i].lastIndexOf(separator);
 
       if (split == -1) {
-        throw new InvalidFormatException("Cannot find \"_\" inside token '" + tokenTags[i] + "'!");
+        throw new InvalidFormatException("Cannot find \"" + separator
+            + "\" inside token '" + tokenTags[i] + "'!");
+      }
+      if (split == 0 || split == tokenTags[i].length() - 1) {
+        throw new InvalidFormatException("Empty word or tag around \"" + separator
+            + "\" inside token '" + tokenTags[i] + "'!");
       }
 
       sentence[i] = tokenTags[i].substring(0, split);

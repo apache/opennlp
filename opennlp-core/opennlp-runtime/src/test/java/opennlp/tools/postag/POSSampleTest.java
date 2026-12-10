@@ -28,6 +28,8 @@ import java.io.ObjectOutputStream;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import opennlp.tools.util.InvalidFormatException;
 
@@ -107,23 +109,21 @@ public class POSSampleTest {
   }
 
   /**
-   * Tests if it can parse an empty token.
+   * Tests that parsing an empty token throws {@link InvalidFormatException}.
    */
   @Test
-  void testParseEmtpyToken() throws InvalidFormatException {
+  void testParseEmtpyToken() {
     String sentence = "the_DT _NNS";
-    POSSample sample = POSSample.parse(sentence);
-    Assertions.assertEquals("", sample.getSentence()[1]);
+    Assertions.assertThrows(InvalidFormatException.class, () -> POSSample.parse(sentence));
   }
 
   /**
-   * Tests if it can parse an empty tag.
+   * Tests that parsing an empty tag throws {@link InvalidFormatException}.
    */
   @Test
-  void testParseEmtpyTag() throws InvalidFormatException {
+  void testParseEmtpyTag() {
     String sentence = "the_DT stories_";
-    POSSample sample = POSSample.parse(sentence);
-    Assertions.assertEquals("", sample.getTags()[1]);
+    Assertions.assertThrows(InvalidFormatException.class, () -> POSSample.parse(sentence));
   }
 
   /**
@@ -141,5 +141,113 @@ public class POSSampleTest {
     }
 
     Assertions.fail();
+  }
+
+  /**
+   * Tests that parse(String, char) with the default separator ('_') produces
+   * the same result as the zero-arg overload.
+   */
+  @Test
+  void testParseWithDefaultSeparatorIsEquivalent() throws InvalidFormatException {
+    String sentence = "the_DT stories_NNS about_IN";
+    POSSample fromDefault = POSSample.parse(sentence);
+    POSSample fromExplicit = POSSample.parse(sentence, POSSample.DEFAULT_SEPARATOR_CHAR);
+    Assertions.assertEquals(fromDefault, fromExplicit);
+  }
+
+  /**
+   * Tests that parse(String, char) handles a custom separator character ('/')
+   * and correctly splits tokens of the form {@code word/tag}.
+   */
+  @Test
+  void testParseWithCustomSeparatorSlash() throws InvalidFormatException {
+    // "/" is used in some corpora as the word/tag separator
+    String sentence = "the/DT stories/NNS about/IN";
+    POSSample sample = POSSample.parse(sentence, '/');
+
+    Assertions.assertArrayEquals(new String[]{"the", "stories", "about"}, sample.getSentence());
+    Assertions.assertArrayEquals(new String[]{"DT", "NNS", "IN"}, sample.getTags());
+  }
+
+  /**
+   * Tests that parse(String, char) uses the *last* occurrence of the separator
+   * so that tokens containing the separator character in the word part are handled correctly.
+   */
+  @Test
+  void testParseWithCustomSeparatorWordContainsSeparator() throws InvalidFormatException {
+    // word "well/heeled" contains '/' but the last '/' is the separator
+    String sentence = "well/heeled/JJ";
+    POSSample sample = POSSample.parse(sentence, '/');
+
+    Assertions.assertEquals("well/heeled", sample.getSentence()[0]);
+    Assertions.assertEquals("JJ", sample.getTags()[0]);
+  }
+
+  /**
+   * Tests that parse(String, char) throws {@link InvalidFormatException} when a token
+   * does not contain the specified custom separator.
+   */
+  @Test
+  void testParseWithCustomSeparatorMissing() {
+    // tokens use '_' but we tell it to expect '/'
+    String sentence = "the_DT stories_NNS";
+    Assertions.assertThrows(InvalidFormatException.class,
+        () -> POSSample.parse(sentence, '/'));
+  }
+
+  /**
+   * Tests parse(String, char) on an empty input string.
+   */
+  @Test
+  void testParseEmptyStringWithCustomSeparator() throws InvalidFormatException {
+    POSSample sample = POSSample.parse("", '/');
+    Assertions.assertEquals(0, sample.getSentence().length);
+    Assertions.assertEquals(0, sample.getTags().length);
+  }
+
+  /**
+   * Tests that parse(String, char) rejects whitespace separator characters.
+   */
+  @ParameterizedTest
+  @ValueSource(chars = {' ', '\t', '\u00A0'})
+  void testParseWithWhitespaceSeparatorThrows(char separator) {
+    Assertions.assertThrows(IllegalArgumentException.class,
+        () -> POSSample.parse("the" + separator + "DT", separator));
+  }
+
+  /**
+   * Tests that {@link POSSample#toString()} continues to output underscore separators
+   * even when parsed with a custom separator.
+   */
+  @Test
+  void testCustomSeparatorToStringUsesUnderscore() throws InvalidFormatException {
+    POSSample sample = POSSample.parse("the/DT stories/NNS about/IN", '/');
+    Assertions.assertEquals("the_DT stories_NNS about_IN", sample.toString());
+  }
+
+  /**
+   * Tests that {@link POSSample#parse(String, char)} throws {@link InvalidFormatException}
+   * when splitting leaves an empty word or tag, including separator collisions inside tags.
+   */
+  @Test
+  void testParseWithCustomSeparatorEmptyWordOrTagThrows() {
+    Assertions.assertThrows(InvalidFormatException.class,
+        () -> POSSample.parse("the/DT /NNS", '/'));
+    Assertions.assertThrows(InvalidFormatException.class,
+        () -> POSSample.parse("the/DT stories/", '/'));
+    Assertions.assertThrows(InvalidFormatException.class,
+        () -> POSSample.parse("-LRB-", '-'));
+    Assertions.assertThrows(InvalidFormatException.class,
+        () -> POSSample.parse("-LRB---LRB-", '-'));
+    Assertions.assertThrows(InvalidFormatException.class,
+        () -> POSSample.parse("foo-LRB-", '-'));
+    Assertions.assertThrows(InvalidFormatException.class,
+        () -> POSSample.parse(":", ':'));
+    Assertions.assertThrows(InvalidFormatException.class,
+        () -> POSSample.parse(":NN", ':'));
+    Assertions.assertThrows(InvalidFormatException.class,
+        () -> POSSample.parse("foo:", ':'));
+    Assertions.assertThrows(InvalidFormatException.class,
+        () -> POSSample.parse("::", ':'));
   }
 }

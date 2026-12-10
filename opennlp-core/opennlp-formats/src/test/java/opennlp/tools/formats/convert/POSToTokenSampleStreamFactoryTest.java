@@ -41,12 +41,14 @@ public class POSToTokenSampleStreamFactoryTest extends
 
   private static final String DETOKENIZER_FILE = "opennlp/tools/tokenize/latin-detokenizer.xml";
   private static final String SAMPLE_01 = "word-tags-01.sample";
+  private static final String SAMPLE_SLASH_01 = "word-tags-slash-01.sample";
 
   // SUT
   private POSToTokenSampleStreamFactory factory;
 
   private String detokFileFullPath;
   private String sampleFileFullPath;
+  private String sampleSlashFileFullPath;
 
   @Override
   protected AbstractSampleStreamFactory<TokenSample, POSToTokenSampleStreamFactory.Parameters>
@@ -72,6 +74,7 @@ public class POSToTokenSampleStreamFactoryTest extends
     factory = (POSToTokenSampleStreamFactory) f;
     assertEquals(POSToTokenSampleStreamFactory.Parameters.class, factory.getParameters());
     sampleFileFullPath = getResourceWithoutPrefix(FORMAT_SAMPLE_DIR + SAMPLE_01).getPath();
+    sampleSlashFileFullPath = getResourceWithoutPrefix(FORMAT_SAMPLE_DIR + SAMPLE_SLASH_01).getPath();
     detokFileFullPath = getResourceWithoutPrefix(DETOKENIZER_FILE).getPath();
   }
 
@@ -81,6 +84,16 @@ public class POSToTokenSampleStreamFactoryTest extends
         {"-detokenizer", detokFileFullPath,"-data", sampleFileFullPath})) {
       TokenSample sample = stream.read();
       assertNotNull(sample);
+    }
+  }
+
+  @Test
+  void testCreateWithCustomSeparator() throws IOException {
+    try (ObjectStream<TokenSample> stream = factory.create(new String[]
+        {"-detokenizer", detokFileFullPath, "-data", sampleSlashFileFullPath, "-separator", "/"})) {
+      TokenSample sample = stream.read();
+      assertNotNull(sample);
+      assertEquals("The day has just started.", sample.getText());
     }
   }
 
