@@ -93,7 +93,7 @@ public class PerceptronTrainer extends AbstractEventTrainer<TrainingParameters> 
 
   private Double stepSizeDecrease;
 
-  private boolean useSkippedlAveraging;
+  private boolean useSkippedAveraging;
 
   /**
    * Instantiates a {@link PerceptronTrainer} with default training parameters.
@@ -199,9 +199,8 @@ public class PerceptronTrainer extends AbstractEventTrainer<TrainingParameters> 
    * Enables skipped averaging, this flag changes the standard
    * averaging to special averaging instead.
    * <p>
-   * If we are doing averaging, and the current iteration is one
-   * of the first 20, or if it is a perfect square, then updated the
-   * summed parameters.
+   * With skipped averaging, update the summed parameters on iterations
+   * before 20 and on perfect-square iterations.
    * <p>
    * The reason we don't take all of them is that the parameters change
    * less toward the end of training, so they drown out the contributions
@@ -211,7 +210,7 @@ public class PerceptronTrainer extends AbstractEventTrainer<TrainingParameters> 
    * @param averaging Whether to skip 'averaging', or not.
    */
   public void setSkippedAveraging(boolean averaging) {
-    useSkippedlAveraging = averaging;
+    useSkippedAveraging = averaging;
   }
 
   /**
@@ -366,11 +365,7 @@ public class PerceptronTrainer extends AbstractEventTrainer<TrainingParameters> 
             TrainingMeasure.ACCURACY, trainingAccuracy);
       }
 
-      // TODO: Make averaging configurable !!!
-
-      boolean doAveraging;
-
-      doAveraging = useAverage && useSkippedlAveraging && (i < 20 || isPerfectSquare(i)) || useAverage;
+      boolean doAveraging = useAverage && (!useSkippedAveraging || i < 20 || isPerfectSquare(i));
 
       if (doAveraging) {
         numTimesSummed++;
