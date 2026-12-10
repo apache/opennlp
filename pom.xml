@@ -271,7 +271,6 @@
 		<logcaptor.version>2.13.0</logcaptor.version>
 		<classgraph.version>5.0.2</classgraph.version>
 		<zlibsvm.version>3.0.0</zlibsvm.version>
-		<jmh.version>1.37</jmh.version>
 
 		<!-- Plugin versions -->
 		<coveralls.maven.plugin>4.3.0</coveralls.maven.plugin>
