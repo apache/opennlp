@@ -36,6 +36,10 @@
         <exclude>**/.*/**</exclude>
         <exclude>**/pom.xml.releaseBackup</exclude>
         <exclude>**/release.properties</exclude>
+        <!-- IntelliJ project files; the .idea directory is covered by '**/.*/**' -->
+        <exclude>**/*.iml</exclude>
+        <exclude>**/*.ipr</exclude>
+        <exclude>**/*.iws</exclude>
         <!-- executable files, see the next file set -->
         <exclude>mvnw</exclude>
         <exclude>**/bin/opennlp</exclude>
