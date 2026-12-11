@@ -24,7 +24,10 @@ import java.io.InputStream;
 import java.io.InvalidClassException;
 import java.io.ObjectOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 import org.junit.jupiter.api.Assertions;
@@ -106,6 +109,22 @@ public class BaseModelTest {
       bytecode = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
     }
     Assertions.assertFalse(bytecode.contains("java/io/ObjectInputFilter"));
+  }
+
+  @Test
+  void testSerializeWritesTheManifestFirst() throws IOException {
+    final ByteArrayOutputStream bytesOut = new ByteArrayOutputStream();
+    model.serialize(bytesOut);
+
+    final List<String> entries = new ArrayList<>();
+    try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(bytesOut.toByteArray()))) {
+      ZipEntry entry;
+      while ((entry = zip.getNextEntry()) != null) {
+        entries.add(entry.getName());
+      }
+    }
+    Assertions.assertTrue(entries.size() > 1, entries.toString());
+    Assertions.assertEquals("manifest.properties", entries.get(0), entries.toString());
   }
 
   @ParameterizedTest
