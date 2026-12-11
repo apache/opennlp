@@ -732,6 +732,7 @@ org.xml.sax.helpers.XMLReaderFactory#createXMLReader(**)
 		<module>opennlp-extensions</module>
 		<module>opennlp-tools</module>
 		<module>opennlp-eval-tests</module>
+		<module>opennlp-e2e</module>
 	</modules>
 
 </project>

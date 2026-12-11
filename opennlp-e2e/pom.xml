@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+   Licensed to the Apache Software Foundation (ASF) under one
+   or more contributor license agreements.  See the NOTICE file
+   distributed with this work for additional information
+   regarding copyright ownership.  The ASF licenses this file
+   to you under the Apache License, Version 2.0 (the
+   "License"); you may not use this file except in compliance
+   with the License.  You may obtain a copy of the License at
+
+     http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing,
+   software distributed under the License is distributed on an
+   "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+   KIND, either express or implied.  See the License for the
+   specific language governing permissions and limitations
+   under the License.
+-->
+
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.apache.opennlp</groupId>
+    <artifactId>opennlp</artifactId>
+    <version>3.0.1-SNAPSHOT</version>
+    <relativePath>../pom.xml</relativePath>
+  </parent>
+
+  <artifactId>opennlp-e2e</artifactId>
+  <packaging>pom</packaging>
+  <name>Apache OpenNLP :: E2E Tests</name>
+  <description>
+    End-to-end tests that build and run applications using OpenNLP like a user would. The projects
+    are in src/it and run with the maven-invoker-plugin.
+  </description>
+
+  <properties>
+    <skipTests>false</skipTests>
+    <!-- test code only -->
+    <maven.deploy.skip>true</maven.deploy.skip>
+    <!-- versions used by the projects in src/it -->
+    <it.compiler.plugin.version>3.14.1</it.compiler.plugin.version>
+    <it.resources.plugin.version>3.3.1</it.resources.plugin.version>
+    <it.jar.plugin.version>3.4.2</it.jar.plugin.version>
+    <it.install.plugin.version>3.1.4</it.install.plugin.version>
+    <it.surefire.plugin.version>3.5.4</it.surefire.plugin.version>
+    <it.dependency.plugin.version>3.8.1</it.dependency.plugin.version>
+    <it.shade.plugin.version>3.6.2</it.shade.plugin.version>
+    <it.exec.plugin.version>3.6.4</it.exec.plugin.version>
+  </properties>
+
+  <dependencies>
+    <!-- installed into the local repository of the projects in src/it by invoker:install -->
+    <dependency>
+      <groupId>org.apache.opennlp</groupId>
+      <artifactId>opennlp-model-resolver</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.opennlp</groupId>
+      <artifactId>opennlp-runtime</artifactId>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-invoker-plugin</artifactId>
+        <version>3.10.1</version>
+        <configuration>
+          <cloneProjectsTo>${project.build.directory}/it</cloneProjectsTo>
+          <localRepositoryPath>${project.build.directory}/local-repo</localRepositoryPath>
+          <settingsFile>src/it/settings.xml</settingsFile>
+          <pomIncludes>
+            <pomInclude>*/pom.xml</pomInclude>
+          </pomIncludes>
+          <goals>
+            <goal>verify</goal>
+          </goals>
+          <streamLogsOnFailures>true</streamLogsOnFailures>
+          <skipInvocation>${skipTests}</skipInvocation>
+        </configuration>
+        <executions>
+          <execution>
+            <id>integration-test</id>
+            <goals>
+              <goal>install</goal>
+              <goal>run</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>
