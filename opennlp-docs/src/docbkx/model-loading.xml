@@ -124,6 +124,49 @@ if(sm != null) {
     </para>
 	</section>
 
+  <section xml:id="tools.model.index">
+    <title>Finding models via the model index</title>
+    <para>
+      Model jars list their models in a model index at <code>META-INF/opennlp/models.properties</code>.
+      For each model, the keys start with the path of the model in the jar:
+
+      <programlisting language="java">
+<![CDATA[opennlp-en-ud-ewt-sentence-1.3-2.5.4.bin.version=2.5.4
+opennlp-en-ud-ewt-sentence-1.3-2.5.4.bin.sha256=4de58d12b09421003c8b1ba13e8b58ec533b28e1f22a65272119dc0993d333e8
+opennlp-en-ud-ewt-sentence-1.3-2.5.4.bin.language=en]]>
+      </programlisting>
+
+      <code>IndexModelFinder</code> looks up these indexes with <code>ClassLoader.getResources</code>,
+      without scanning the classpath. The no-argument constructor of
+      <code>DefaultClassPathModelProvider</code> uses it, and finds models in jars without an index,
+      such as model jars built before the index was introduced, with a <code>SimpleClassPathModelFinder</code>:
+
+      <programlisting language="java">
+<![CDATA[final ClassPathModelProvider provider = new DefaultClassPathModelProvider();
+final SentenceModel sm = provider.load("en", ModelType.SENTENCE_DETECTOR, SentenceModel.class);]]>
+      </programlisting>
+
+      To combine the index with another finder, pass that finder as fallback, e.g.
+      <code>new IndexModelFinder(new ClassgraphModelFinder())</code>.
+    </para>
+    <para>
+      If model jars are shaded into one jar, e.g. with the <code>maven-shade-plugin</code>, their indexes
+      must be appended into one. Otherwise only the index of one model jar is kept and the models of the
+      other jars are not found:
+
+      <programlisting language="xml">
+<![CDATA[<transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">
+  <resource>META-INF/opennlp/models.properties</resource>
+</transformer>]]>
+      </programlisting>
+
+      The <code>model.properties</code> files of the model jars overwrite each other in a shaded jar.
+      For a model that is not in an index, the name and language are therefore taken from
+      <code>model.properties</code> only if its <code>model.name</code> is the file name of the model.
+      Otherwise the language is read from the manifest inside the model.
+    </para>
+  </section>
+
 	<section xml:id="tools.model.bundle">
 		<title>Bundling a self-trained model</title>
 		<para>
@@ -142,6 +185,15 @@ model.language=${model.language}]]>
 
       Make sure to replace the values accordingly and configure your build tool to include the binary model and the <emphasis>model.properties</emphasis>
       in the resulting JAR file.
+
+      Also add a model index at <emphasis>META-INF/opennlp/models.properties</emphasis>, as described in
+      <xref linkend="tools.model.index"/>, so that the model is found without scanning the classpath:
+
+      <programlisting language="java">
+<![CDATA[${model.name}.version=${model.version}
+${model.name}.sha256=${model.sha256}
+${model.name}.language=${model.language}]]>
+      </programlisting>
 
       To load such a custom model, you may need to adjust the pattern for classpath scanning. For example, if you name the model "custom-opennlp-model",
       you need the following code to successfully find and load it:
