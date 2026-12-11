@@ -38,6 +38,7 @@ import opennlp.spellcheck.Verbosity;
 import opennlp.spellcheck.symspell.SymSpellConfig;
 import opennlp.tools.AbstractTempDirTest;
 import opennlp.tools.models.ClassPathModelLoader;
+import opennlp.tools.models.IndexModelFinder;
 import opennlp.tools.models.simple.SimpleClassPathModelFinder;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -117,6 +118,54 @@ public class SymSpellModelResolverTest extends AbstractTempDirTest {
       final IOException ex = assertThrows(IOException.class,
           () -> resolver.resolveByLanguage("en", true));
       assertTrue(ex.getMessage().contains("integrity"), "message should flag the integrity failure");
+    } finally {
+      Thread.currentThread().setContextClassLoader(previous);
+    }
+  }
+
+  /*
+   * A shaded jar: the models of two spellcheck model jars, the model.properties of one of them,
+   * and their model indexes appended into one.
+   */
+  @Test
+  void resolvesModelsOfShadedJarViaIndex() throws IOException {
+    final SymSpellConfig config = SymSpellConfig.builder().maxDictionaryEditDistance(2).build();
+    final SymSpellModel en = new SymSpellModel("en", config, Map.of("the", 100L), Map.of());
+    final SymSpellModel de = new SymSpellModel("de", config, Map.of("haus", 100L), Map.of());
+    final byte[] enBytes = SymSpellModels.toBytes(en);
+    final byte[] deBytes = SymSpellModels.toBytes(de);
+
+    final Path jar = tempDir.resolve("app.jar");
+    try (JarOutputStream jos = new JarOutputStream(Files.newOutputStream(jar))) {
+      jos.putNextEntry(new JarEntry("models/spellcheck-symspell-en.bin"));
+      jos.write(enBytes);
+      jos.closeEntry();
+      jos.putNextEntry(new JarEntry("models/spellcheck-symspell-de.bin"));
+      jos.write(deBytes);
+      jos.closeEntry();
+      jos.putNextEntry(new JarEntry("model.properties"));
+      SymSpellModels.buildProperties(en, enBytes).store(jos, "test");
+      jos.closeEntry();
+      jos.putNextEntry(new JarEntry(IndexModelFinder.MODEL_INDEX));
+      SymSpellModels.buildIndexEntries(en, enBytes, "models/spellcheck-symspell-en.bin")
+          .store(jos, "test");
+      SymSpellModels.buildIndexEntries(de, deBytes, "models/spellcheck-symspell-de.bin")
+          .store(jos, "test");
+      jos.closeEntry();
+    }
+
+    final ClassLoader previous = Thread.currentThread().getContextClassLoader();
+    try (URLClassLoader cl = new URLClassLoader(new URL[] {jar.toUri().toURL()}, previous)) {
+      Thread.currentThread().setContextClassLoader(cl);
+      final SymSpellModelResolver resolver = new SymSpellModelResolver();
+
+      final Optional<SymSpellModel> resolvedDe = resolver.resolveByLanguage("de", true);
+      assertTrue(resolvedDe.isPresent(), "de model should be found via the index");
+      assertEquals("de", resolvedDe.get().getLanguage());
+
+      final Optional<SymSpellModel> resolvedEn = resolver.resolveByLanguage("en", true);
+      assertTrue(resolvedEn.isPresent(), "en model should be found via the index");
+      assertEquals("en", resolvedEn.get().getLanguage());
     } finally {
       Thread.currentThread().setContextClassLoader(previous);
     }

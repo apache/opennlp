@@ -20,6 +20,8 @@ package opennlp.tools.models;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -43,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class ClassPathModelLoaderTest {
 
@@ -83,8 +86,9 @@ public class ClassPathModelLoaderTest {
    */
   @Test
   void testLoadModelsFromShadedJar(@TempDir Path dir) throws IOException {
-    final Set<ClassPathModelEntry> entries = shadedJar(dir, "app.jar");
+    final Set<ClassPathModelEntry> entries = findModels(shadedJar(dir, "app.jar"), "app.jar");
 
+    assertEquals(2, entries.size());
     assertNotNull(loader.load(entries, "en", ModelType.SENTENCE_DETECTOR, SentenceModel.class));
     // model.properties describes the sentence detector, the tokenizer's metadata come from its manifest
     assertNotNull(loader.load(entries, "en", ModelType.TOKENIZER, TokenizerModel.class));
@@ -92,21 +96,45 @@ public class ClassPathModelLoaderTest {
   }
 
   @Test
-  void testReadMetadataUsesManifestIfPropertiesDescribeAnotherModel(@TempDir Path dir) throws IOException {
-    final Set<ClassPathModelEntry> entries = shadedJar(dir, "app.jar");
+  void testReadMetadataUsesManifestIfSharedPropertiesDescribeAnotherModel(@TempDir Path dir)
+      throws IOException {
+    final Set<ClassPathModelEntry> entries = findModels(shadedJar(dir, "app.jar"), "app.jar");
     final ClassPathModelEntry tokenizer = entries.stream()
         .filter(e -> e.model().toString().contains("-tokens-")).findFirst().orElseThrow();
     final ClassPathModelEntry sentence = entries.stream()
         .filter(e -> e.model().toString().contains("-sentence-")).findFirst().orElseThrow();
 
+    // the finder pairs the shared model.properties only with the model it names
+    assertTrue(tokenizer.properties().isEmpty());
     final Properties fromManifest = loader.readMetadata(tokenizer);
     assertEquals(ClassPathModelLoader.fileName(tokenizer.model()), fromManifest.getProperty("model.name"));
     assertEquals("en", fromManifest.getProperty("model.language"));
 
-    // the model.properties describes this model, so it is used as before
     final Properties fromProperties = loader.readMetadata(sentence);
     assertEquals(ClassPathModelLoader.fileName(sentence.model()), fromProperties.getProperty("model.name"));
     assertNotNull(fromProperties.getProperty("model.sha256"));
+  }
+
+  /*
+   * The model.properties of a jar with one model is used, whatever its model.name is.
+   */
+  @Test
+  void testPropertiesOfSingleModelJarAreUsedWithAnyName(@TempDir Path dir) throws IOException {
+    final ClassPathModelEntry tokenizer = testModel("-tokens-");
+    final Path jar = dir.resolve("opennlp-models-custom.jar");
+    try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(jar))) {
+      copy(zip, "models/custom.bin", tokenizer.model());
+      zip.putNextEntry(new ZipEntry("model.properties"));
+      zip.write("model.name=my-token-model\nmodel.language=en\n".getBytes(StandardCharsets.UTF_8));
+      zip.closeEntry();
+    }
+
+    final Set<ClassPathModelEntry> entries = findModels(jar, "opennlp-models-custom.jar");
+    assertEquals(1, entries.size());
+    final ClassPathModelEntry entry = entries.iterator().next();
+    assertTrue(entry.properties().isPresent());
+    assertEquals("my-token-model", loader.load(entry).getModelName());
+    assertNotNull(loader.load(entries, "en", ModelType.TOKENIZER, TokenizerModel.class));
   }
 
   @Test
@@ -131,24 +159,34 @@ public class ClassPathModelLoaderTest {
     assertEquals("en pos.bin", ClassPathModelLoader.fileName(URI.create("file:/a/en%20pos.bin")));
   }
 
-  private static Set<ClassPathModelEntry> shadedJar(Path dir, String name) throws IOException {
-    final Set<ClassPathModelEntry> models = new SimpleClassPathModelFinder().findModels(true);
-    final ClassPathModelEntry sentence = models.stream()
-        .filter(e -> e.model().toString().contains("-sentence-")).findFirst().orElseThrow();
-    final ClassPathModelEntry tokenizer = models.stream()
-        .filter(e -> e.model().toString().contains("-tokens-")).findFirst().orElseThrow();
-    final String sentenceName = ClassPathModelLoader.fileName(sentence.model());
-    final String tokenizerName = ClassPathModelLoader.fileName(tokenizer.model());
+  private static ClassPathModelEntry testModel(String fragment) {
+    return new SimpleClassPathModelFinder().findModels(true).stream()
+        .filter(e -> e.model().toString().contains(fragment)).findFirst().orElseThrow();
+  }
+
+  private static Path shadedJar(Path dir, String name) throws IOException {
+    final ClassPathModelEntry sentence = testModel("-sentence-");
+    final ClassPathModelEntry tokenizer = testModel("-tokens-");
 
     final Path jar = dir.resolve(name);
     try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(jar))) {
-      copy(zip, sentenceName, sentence.model());
-      copy(zip, tokenizerName, tokenizer.model());
+      copy(zip, ClassPathModelLoader.fileName(sentence.model()), sentence.model());
+      copy(zip, ClassPathModelLoader.fileName(tokenizer.model()), tokenizer.model());
       copy(zip, "model.properties", sentence.properties().orElseThrow());
     }
-    final Optional<URI> properties = Optional.of(jarEntry(jar, "model.properties"));
-    return Set.of(new ClassPathModelEntry(jarEntry(jar, sentenceName), properties),
-        new ClassPathModelEntry(jarEntry(jar, tokenizerName), properties));
+    return jar;
+  }
+
+  // finds the models in jar with a SimpleClassPathModelFinder, as it scans the classpath
+  private static Set<ClassPathModelEntry> findModels(Path jar, String mask) throws IOException {
+    final Thread thread = Thread.currentThread();
+    final ClassLoader previous = thread.getContextClassLoader();
+    try (URLClassLoader cl = new URLClassLoader(new URL[] {jar.toUri().toURL()}, previous)) {
+      thread.setContextClassLoader(cl);
+      return new SimpleClassPathModelFinder(mask).findModels(true);
+    } finally {
+      thread.setContextClassLoader(previous);
+    }
   }
 
   private static void copy(ZipOutputStream zip, String name, URI source) throws IOException {

@@ -17,6 +17,7 @@
 package opennlp.tools.models;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.JarURLConnection;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -24,10 +25,14 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
@@ -125,7 +130,8 @@ public abstract class AbstractClassPathModelFinder implements ClassPathModelFind
     final List<URI> classpathModels = getMatchingURIs("*.bin", getContext());
     final List<URI> classPathProperties = getMatchingURIs("model.properties", getContext());
 
-    final Set<ClassPathModelEntry> found = new HashSet<>();
+    final Map<URI, URI> propertiesOfModel = new LinkedHashMap<>();
+    final Map<URI, Integer> modelsPerProperties = new HashMap<>();
     for (URI model : classpathModels) {
       URI m = null;
       for (URI prop : classPathProperties) {
@@ -134,9 +140,35 @@ public abstract class AbstractClassPathModelFinder implements ClassPathModelFind
           break;
         }
       }
-      found.add(new ClassPathModelEntry(model, Optional.ofNullable(m)));
+      propertiesOfModel.put(model, m);
+      if (m != null) {
+        modelsPerProperties.merge(m, 1, Integer::sum);
+      }
+    }
+
+    final Set<ClassPathModelEntry> found = new HashSet<>();
+    for (Map.Entry<URI, URI> e : propertiesOfModel.entrySet()) {
+      URI m = e.getValue();
+      // A model.properties shared by several models, e.g. the one left in a shaded jar,
+      // only describes the model it names. The others get their metadata from their manifest.
+      if (m != null && modelsPerProperties.get(m) > 1
+          && !ClassPathModelLoader.fileName(e.getKey()).equals(readModelName(m))) {
+        m = null;
+      }
+      found.add(new ClassPathModelEntry(e.getKey(), Optional.ofNullable(m)));
     }
     return Collections.unmodifiableSet(found);
+  }
+
+  private static String readModelName(URI properties) {
+    final Properties p = new Properties();
+    try (InputStream in = ModelResources.open(properties)) {
+      p.load(in);
+    } catch (IOException e) {
+      logger.warn("Cannot read {}.", properties, e);
+      return null;
+    }
+    return p.getProperty("model.name");
   }
 
   /**
