@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Properties;
 
 import opennlp.spellcheck.symspell.SymSpellConfig;
+import opennlp.tools.models.IndexModelFinder;
 import opennlp.tools.util.InputStreamFactory;
 import opennlp.tools.util.ParamChecks;
 
@@ -172,6 +173,31 @@ public final class SymSpellModels {
     props.setProperty(PROP_VERSION, model.getVersion());
     props.setProperty(PROP_SHA256, sha256Hex(modelBytes));
     return props;
+  }
+
+  /**
+   * Builds the entries of the model index ({@link IndexModelFinder#MODEL_INDEX}) for a serialized
+   * model. A model jar should contain them, so that the model is found without scanning the classpath,
+   * and in a shaded jar, where the {@code model.properties} of several model jars overwrite each other.
+   *
+   * @param model      the model the entries describe; must not be {@code null}
+   * @param modelBytes the serialized binary form of {@code model} (see {@link #toBytes});
+   *                   must not be {@code null}
+   * @param entryPath  the path of the binary model in the jar, e.g.
+   *                   {@code "models/spellcheck-symspell-en.bin"}; must not be {@code null} or blank
+   * @return the index entries, keyed by {@code entryPath}
+   * @throws IllegalArgumentException if an argument is {@code null}, or {@code entryPath} is blank
+   */
+  public static Properties buildIndexEntries(SymSpellModel model, byte[] modelBytes, String entryPath) {
+    ParamChecks.requireNonNullArg(model, "model");
+    ParamChecks.requireNonNullArg(modelBytes, "modelBytes");
+    ParamChecks.requireNonBlank(entryPath, "entryPath");
+    final Properties index = new Properties();
+    index.setProperty(entryPath + ".name", model.getName());
+    index.setProperty(entryPath + ".language", model.getLanguage());
+    index.setProperty(entryPath + ".version", model.getVersion());
+    index.setProperty(entryPath + ".sha256", sha256Hex(modelBytes));
+    return index;
   }
 
   /**

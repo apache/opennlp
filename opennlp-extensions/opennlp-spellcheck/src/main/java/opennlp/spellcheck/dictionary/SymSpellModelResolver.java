@@ -27,6 +27,7 @@ import opennlp.tools.models.ClassPathModel;
 import opennlp.tools.models.ClassPathModelEntry;
 import opennlp.tools.models.ClassPathModelFinder;
 import opennlp.tools.models.ClassPathModelLoader;
+import opennlp.tools.models.IndexModelFinder;
 import opennlp.tools.models.simple.SimpleClassPathModelFinder;
 import opennlp.tools.util.ParamChecks;
 
@@ -37,7 +38,9 @@ import opennlp.tools.util.ParamChecks;
  * {@code opennlp-models-spellcheck-{lang}} jars (not bundled in this module). Each such
  * jar contains a binary {@code *.bin} model written by {@link SymSpellModelSerializer}
  * and a matching {@code model.properties} carrying {@code model.language},
- * {@code model.name}, {@code model.version} and {@code model.sha256}.</p>
+ * {@code model.name}, {@code model.version} and {@code model.sha256}. The same entries should be
+ * in the model index ({@link IndexModelFinder#MODEL_INDEX}, see
+ * {@link SymSpellModels#buildIndexEntries}), so that the model is also found in a shaded jar.</p>
  *
  * <p>This resolver reuses the standard OpenNLP model-resolver scanning machinery
  * ({@link ClassPathModelFinder} + {@link ClassPathModelLoader}) to discover those jars,
@@ -59,12 +62,13 @@ public final class SymSpellModelResolver {
   private final String nameFragment;
 
   /**
-   * Creates a resolver that scans the default {@code opennlp-models-*.jar} prefix using a
-   * {@link SimpleClassPathModelFinder} and recognizes spellcheck models by the default
-   * name fragment.
+   * Creates a resolver that finds models via their model index using an {@link IndexModelFinder},
+   * scans the default {@code opennlp-models-*.jar} prefix for models without an index using a
+   * {@link SimpleClassPathModelFinder}, and recognizes spellcheck models by the default name fragment.
    */
   public SymSpellModelResolver() {
-    this(new SimpleClassPathModelFinder(), new ClassPathModelLoader(), DEFAULT_NAME_FRAGMENT);
+    this(new IndexModelFinder(new SimpleClassPathModelFinder()), new ClassPathModelLoader(),
+        DEFAULT_NAME_FRAGMENT);
   }
 
   /**
