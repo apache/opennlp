@@ -39,11 +39,16 @@ import opennlp.tools.util.model.BaseModel;
  * or as instances of the specified {@link ModelType}.
  * <p>
  * The metadata of a model, i.e. its {@code model.name} and {@code model.language}, are taken from the
- * {@code model.properties} of its {@link ClassPathModelEntry entry}, if that file describes this model,
- * that is if its {@code model.name} is the file name of the model. Otherwise, for example if several model
- * jars were merged into one shaded jar and only one {@code model.properties} is left, the file name of the
- * model is used as {@code model.name} and the language is read from the {@code manifest.properties} inside
- * the model. Only this entry is read from the model, not the whole model.
+ * properties of its {@link ClassPathModelEntry entry}:
+ * <ul>
+ *   <li>a {@link IndexModelFinder#MODEL_INDEX model index}, if it lists the model, or</li>
+ *   <li>a {@code model.properties} file, if it describes this model, that is if its {@code model.name}
+ *   is the file name of the model.</li>
+ * </ul>
+ * Otherwise, for example if several model jars without an index were merged into one shaded jar and only
+ * one {@code model.properties} is left, the file name of the model is used as {@code model.name} and the
+ * language is read from the {@code manifest.properties} inside the model. Only this entry is read from the
+ * model, not the whole model.
  *
  * @see ClassPathModel
  * @see ClassPathModelEntry
@@ -78,7 +83,8 @@ public class ClassPathModelLoader {
    * Reads the metadata of a model without reading the model itself.
    *
    * @param entry A valid {@link ClassPathModelEntry}, it must not be {@code null}.
-   * @return The {@code model.properties} of {@code entry} if they describe its model. Otherwise
+   * @return The entries of the model index of {@code entry} for its model, or the
+   *         {@code model.properties} of {@code entry} if they describe its model. Otherwise
    *         {@code model.name} and, if the model has one, {@code model.language} taken from the
    *         {@code manifest.properties} inside the model. {@code null} if the model has no manifest,
    *         i.e. it is not an OpenNLP model.
@@ -90,7 +96,15 @@ public class ClassPathModelLoader {
     Objects.requireNonNull(entry.model(), "entry.model() must not be null");
 
     final String fileName = fileName(entry.model());
-    if (entry.properties().isPresent()) {
+    if (entry.properties().isPresent() && ModelIndex.isIndex(entry.properties().get())) {
+      final URI index = entry.properties().get();
+      final String path = ModelIndex.relativePath(index, entry.model());
+      final Properties metadata = path != null ? ModelIndex.metadata(ModelIndex.read(index), path) : null;
+      if (metadata != null) {
+        return metadata;
+      }
+      logger.debug("{} does not list {}; reading the manifest of the model instead.", index, entry.model());
+    } else if (entry.properties().isPresent()) {
       final Properties properties = new Properties();
       try (InputStream inputStream = new BufferedInputStream(entry.properties().get().toURL().openStream())) {
         properties.load(inputStream);
