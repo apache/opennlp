@@ -371,7 +371,10 @@ loader.loadBigrams(engine, bigrams);]]>
 			artifact named <code>opennlp-models-spellcheck-{lang}</code> (for example
 			<code>opennlp-models-spellcheck-en</code>), packaged as a binary model plus a matching
 			<code>model.properties</code> descriptor (<code>model.language</code>, <code>model.name</code>,
-			<code>model.version</code>, <code>model.sha256</code>).
+			<code>model.version</code>, <code>model.sha256</code>). The same entries belong in the model index
+			<code>META-INF/opennlp/models.properties</code> (see <xref linkend="tools.model.index"/>);
+			<code>SymSpellModels.buildIndexEntries</code> creates them. With the index, the models are also
+			found in a shaded jar (see <xref linkend="tools.model.shading"/>).
 		</para>
 		<para>
 			Add the model artifact for the language you need to your classpath:

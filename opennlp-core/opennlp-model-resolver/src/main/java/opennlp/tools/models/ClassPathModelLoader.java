@@ -26,6 +26,7 @@ import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
 import java.util.zip.ZipInputStream;
 
 import org.slf4j.Logger;
@@ -42,13 +43,12 @@ import opennlp.tools.util.model.BaseModel;
  * properties of its {@link ClassPathModelEntry entry}:
  * <ul>
  *   <li>a {@link IndexModelFinder#MODEL_INDEX model index}, if it lists the model, or</li>
- *   <li>a {@code model.properties} file, if it describes this model, that is if its {@code model.name}
- *   is the file name of the model.</li>
+ *   <li>a {@code model.properties} file.</li>
  * </ul>
- * Otherwise, for example if several model jars without an index were merged into one shaded jar and only
- * one {@code model.properties} is left, the file name of the model is used as {@code model.name} and the
- * language is read from the {@code manifest.properties} inside the model. Only this entry is read from the
- * model, not the whole model.
+ * Otherwise, for example if several model jars without an index were merged into one shaded jar and the
+ * finder did not pair the one {@code model.properties} left with this model, the file name of the model is
+ * used as {@code model.name} and the language is read from the {@code manifest.properties} inside the
+ * model. Only this entry is read from the model, not the whole model.
  *
  * @see ClassPathModel
  * @see ClassPathModelEntry
@@ -84,10 +84,9 @@ public class ClassPathModelLoader {
    *
    * @param entry A valid {@link ClassPathModelEntry}, it must not be {@code null}.
    * @return The entries of the model index of {@code entry} for its model, or the
-   *         {@code model.properties} of {@code entry} if they describe its model. Otherwise
-   *         {@code model.name} and, if the model has one, {@code model.language} taken from the
-   *         {@code manifest.properties} inside the model. {@code null} if the model has no manifest,
-   *         i.e. it is not an OpenNLP model.
+   *         {@code model.properties} of {@code entry}. Without either, {@code model.name} and, if the
+   *         model has one, {@code model.language} taken from the {@code manifest.properties} inside
+   *         the model. {@code null} if the model has no manifest, e.g. it is not a zip file.
    * @throws IOException Thrown if something went wrong during reading resources from the classpath.
    */
   Properties readMetadata(ClassPathModelEntry entry) throws IOException {
@@ -106,21 +105,16 @@ public class ClassPathModelLoader {
       logger.debug("{} does not list {}; reading the manifest of the model instead.", index, entry.model());
     } else if (entry.properties().isPresent()) {
       final Properties properties = new Properties();
-      try (InputStream inputStream = new BufferedInputStream(entry.properties().get().toURL().openStream())) {
+      try (InputStream inputStream = new BufferedInputStream(ModelResources.open(entry.properties().get()))) {
         properties.load(inputStream);
       }
-      final String name = properties.getProperty(MODEL_NAME);
-      if (name == null || name.equals(fileName)) {
-        return properties;
-      }
-      logger.debug("{} describes {}, not {}; reading the manifest of the model instead.",
-          entry.properties().get(), name, entry.model());
+      return properties;
     }
     return readManifest(entry.model(), fileName);
   }
 
   private static Properties readManifest(URI model, String fileName) throws IOException {
-    try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(model.toURL().openStream()))) {
+    try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(ModelResources.open(model)))) {
       ZipEntry zipEntry;
       while ((zipEntry = zip.getNextEntry()) != null) {
         if (MANIFEST_ENTRY.equals(zipEntry.getName())) {
@@ -141,12 +135,14 @@ public class ClassPathModelLoader {
           return properties;
         }
       }
+    } catch (ZipException e) {
+      logger.debug("{} is not a zip file, it has no manifest.", model, e);
     }
     return null;
   }
 
   private static byte[] readModel(ClassPathModelEntry entry) throws IOException {
-    try (InputStream inputStream = entry.model().toURL().openStream()) {
+    try (InputStream inputStream = ModelResources.open(entry.model())) {
       return inputStream.readAllBytes();
     }
   }

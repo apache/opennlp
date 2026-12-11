@@ -180,7 +180,7 @@ public class IndexModelFinder implements ClassPathModelFinder {
   }
 
   private static boolean exists(URI uri) {
-    try (InputStream ignored = uri.toURL().openStream()) {
+    try (InputStream ignored = ModelResources.open(uri)) {
       return true;
     } catch (IOException | IllegalArgumentException e) {
       return false;

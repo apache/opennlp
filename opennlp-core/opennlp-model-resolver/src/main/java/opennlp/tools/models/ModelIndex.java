@@ -29,7 +29,8 @@ import java.util.TreeSet;
  * The model index of a model jar, a properties file at {@value #PATH}.
  * <p>
  * For each model, it holds entries whose keys start with the path of the model relative to the root
- * of the jar, followed by {@code .language}, {@code .version} and {@code .sha256}, e.g.
+ * of the jar, followed by {@code .language}, {@code .version}, {@code .sha256} and, optionally,
+ * {@code .name} for a model name other than the file name, e.g.
  * <pre>{@code
  * opennlp-en-ud-ewt-sentence-1.3-2.5.4.bin.language=en
  * opennlp-en-ud-ewt-sentence-1.3-2.5.4.bin.version=2.5.4
@@ -45,6 +46,7 @@ final class ModelIndex {
    */
   static final String PATH = "META-INF/opennlp/models.properties";
 
+  private static final String NAME = ".name";
   private static final String LANGUAGE = ".language";
   private static final String VERSION = ".version";
   private static final String SHA256 = ".sha256";
@@ -67,7 +69,7 @@ final class ModelIndex {
    */
   static Properties read(URI index) throws IOException {
     final Properties properties = new Properties();
-    try (InputStream in = new BufferedInputStream(index.toURL().openStream())) {
+    try (InputStream in = new BufferedInputStream(ModelResources.open(index))) {
       properties.load(in);
     }
     return properties;
@@ -129,7 +131,8 @@ final class ModelIndex {
       return null;
     }
     final Properties metadata = new Properties();
-    metadata.setProperty("model.name", model.substring(model.lastIndexOf('/') + 1));
+    metadata.setProperty("model.name",
+        index.getProperty(model + NAME, model.substring(model.lastIndexOf('/') + 1)));
     metadata.setProperty("model.language", language);
     final String version = index.getProperty(model + VERSION);
     if (version != null) {

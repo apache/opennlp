@@ -136,6 +136,9 @@ opennlp-en-ud-ewt-sentence-1.3-2.5.4.bin.sha256=4de58d12b09421003c8b1ba13e8b58ec
 opennlp-en-ud-ewt-sentence-1.3-2.5.4.bin.language=en]]>
       </programlisting>
 
+      An optional <code>.name</code> key sets a model name other than the file name, e.g. for models
+      that are recognized by their name, like the spellcheck models.
+
       <code>IndexModelFinder</code> looks up these indexes with <code>ClassLoader.getResources</code>,
       without scanning the classpath. The no-argument constructor of
       <code>DefaultClassPathModelProvider</code> uses it, and finds models in jars without an index,
@@ -213,7 +216,8 @@ final SentenceModel sm = provider.load("en", ModelType.SENTENCE_DETECTOR, Senten
             left for all models. It is used only for the model whose file name is its
             <code>model.name</code>. For the other models, the name is the file name and the language is
             read from the manifest inside the model; version and SHA-256 are unknown then. No merge
-            configuration is needed for this.
+            configuration is needed for this. Models without a manifest, such as the spellcheck models,
+            are only found in a shaded jar via the index.
           </para>
         </listitem>
       </itemizedlist>
