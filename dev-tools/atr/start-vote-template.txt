@@ -36,6 +36,10 @@ The release was made from the git tag opennlp-{{VERSION}}:
 
 Tag hash: [the hash of the tag commit]
 
+The release was built with [JDK vendor and version, from java -version].
+The binary archives can only be reproduced byte for byte with the same JDK
+update, because Javadoc bundles its own JavaScript and CSS files.
+
 The Nexus staging repository is here:
 
   https://repository.apache.org/content/repositories/orgapacheopennlp-[REPO_NUM]
