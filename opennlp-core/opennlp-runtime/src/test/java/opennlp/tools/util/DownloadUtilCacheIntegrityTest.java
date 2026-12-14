@@ -19,6 +19,7 @@ package opennlp.tools.util;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -35,12 +36,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
@@ -49,6 +52,7 @@ import opennlp.tools.chunker.ChunkerModel;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -59,8 +63,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * the download home only after it has been verified, also when callers request it at the
  * same time.
  * <p>
- * The "remote" side is a {@code file:} URL inside the test's temporary directory, so these
- * tests never contact the CDN.
+ * Tests use local files or a loopback HTTP server and never contact the CDN.
  */
 public class DownloadUtilCacheIntegrityTest {
 
@@ -217,6 +220,76 @@ public class DownloadUtilCacheIntegrityTest {
         "A legacy cached model must still load when the published checksum is unreachable");
     assertFalse(Files.exists(downloadHome.resolve(MODEL_FILENAME + ".sha512")),
         "Nothing should be stored when the published checksum could not be retrieved");
+  }
+
+  @Test
+  @Timeout(value = 15, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+  void testModelReadTimeoutLeavesCacheEmptyAndAllowsRetry() throws Exception {
+    assertDownloadTimeoutAndRetry(false);
+  }
+
+  @Test
+  @Timeout(value = 15, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+  void testChecksumReadTimeoutLeavesCacheEmptyAndAllowsRetry() throws Exception {
+    assertDownloadTimeoutAndRetry(true);
+  }
+
+  private void assertDownloadTimeoutAndRetry(boolean stallChecksum) throws Exception {
+    final String timeoutProperty = "OPENNLP_DOWNLOAD_READ_TIMEOUT_MS";
+    final String previousTimeout = System.getProperty(timeoutProperty);
+    final byte[] model = Files.readAllBytes(remoteModel);
+    final byte[] checksum = Files.readAllBytes(remoteChecksum);
+    final String modelPath = "/" + MODEL_FILENAME;
+    final String checksumPath = modelPath + ".sha512";
+    final String stalledPath = stallChecksum ? checksumPath : modelPath;
+    final byte[] stalledBody = stallChecksum ? checksum : model;
+    final CountDownLatch releaseBody = new CountDownLatch(1);
+    final AtomicBoolean stallFirst = new AtomicBoolean(true);
+    try (ResourceInstallerHttpTest.StubServer server =
+        new ResourceInstallerHttpTest.StubServer()) {
+      server.route(modelPath, out -> ResourceInstallerHttpTest.StubServer.ok(out, model));
+      server.route(checksumPath, out -> ResourceInstallerHttpTest.StubServer.ok(out, checksum));
+      server.route(stalledPath, out -> {
+        if (!stallFirst.getAndSet(false)) {
+          ResourceInstallerHttpTest.StubServer.ok(out, stalledBody);
+          return;
+        }
+        ResourceInstallerHttpTest.StubServer.head(out, "200 OK",
+            "Content-Length: " + stalledBody.length, "");
+        out.write(stalledBody[0]);
+        out.flush();
+        try {
+          // The baseline receives a complete response eventually, so the test fails
+          // on the missing exception rather than waiting for the overall test limit.
+          releaseBody.await(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+        }
+        out.write(stalledBody, 1, stalledBody.length - 1);
+      });
+
+      System.setProperty(timeoutProperty, " 1500 ");
+      final URL httpModel = server.uri(modelPath).toURL();
+      final SocketTimeoutException failure = assertThrows(SocketTimeoutException.class,
+          () -> DownloadUtil.downloadModel(httpModel, ChunkerModel.class));
+      assertInstanceOf(SocketTimeoutException.class, failure.getCause());
+      assertTrue(failure.getMessage().contains(server.uri(stalledPath).toString()),
+          failure.getMessage());
+      try (Stream<Path> files = Files.list(downloadHome)) {
+        assertEquals(List.of(), files.toList(), "A timed-out download must leave no cached file");
+      }
+
+      releaseBody.countDown();
+      assertNotNull(DownloadUtil.downloadModel(httpModel, ChunkerModel.class));
+      assertEquals(sha512(remoteModel), sha512(downloadHome.resolve(MODEL_FILENAME)));
+    } finally {
+      releaseBody.countDown();
+      if (previousTimeout == null) {
+        System.clearProperty(timeoutProperty);
+      } else {
+        System.setProperty(timeoutProperty, previousTimeout);
+      }
+    }
   }
 
   /**
