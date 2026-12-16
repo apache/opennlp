@@ -61,6 +61,20 @@
       <groupId>org.apache.opennlp</groupId>
       <artifactId>opennlp-runtime</artifactId>
     </dependency>
+    <!-- the model jars used by the projects in src/it: declared here so they are cached in the
+         user's local repository instead of downloaded into the invoker's repository on every build -->
+    <dependency>
+      <groupId>org.apache.opennlp</groupId>
+      <artifactId>opennlp-models-sentdetect-de</artifactId>
+      <version>${opennlp.models.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.opennlp</groupId>
+      <artifactId>opennlp-models-tokenizer-en</artifactId>
+      <version>${opennlp.models.version}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
