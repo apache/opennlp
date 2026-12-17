@@ -143,6 +143,15 @@ org-start wc=ic=1.0 w&c=apache,ic=2.0 p1wc=lc=3.0]]>
 		</para>
 		</section>
 	</section>
+	<section xml:id="opennlp.ml.perceptron">
+		<title>Perceptron averaging</title>
+		<para>
+			By default, the perceptron trainer averages the model parameters from every training
+			iteration. Set <code>UseSkippedAveraging</code> to <code>true</code> to sample the
+			parameters only before iteration 20 and at perfect-square iterations. This setting enables
+			averaging even if <code>UseAverage</code> is <code>false</code>.
+		</para>
+	</section>
 	<section xml:id="tools.ml.text-embeddings">
 		<title>Text embedding providers</title>
 		<para>

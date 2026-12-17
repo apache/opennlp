@@ -42,6 +42,8 @@ import opennlp.tools.util.TrainingParameters;
  */
 public class PerceptronPrepAttachTest {
 
+  private static final double SKIPPED_AVERAGING_ACCURACY = 0.7821242881901461;
+
   @Test
   void testPerceptronOnPrepAttachData() throws IOException {
     TwoPassDataIndexer indexer = new TwoPassDataIndexer();
@@ -65,7 +67,7 @@ public class PerceptronPrepAttachTest {
     EventTrainer<TrainingParameters> trainer = new PerceptronTrainer();
     trainer.init(trainParams, null);
     MaxentModel model = trainer.train(PrepAttachDataUtil.createTrainingStream());
-    PrepAttachDataUtil.testModel(model, 0.773706362961129);
+    PrepAttachDataUtil.testModel(model, SKIPPED_AVERAGING_ACCURACY);
   }
 
   @Test
@@ -110,7 +112,7 @@ public class PerceptronPrepAttachTest {
     trainer.init(trainParams, null);
     AbstractModel model = (AbstractModel) trainer.train(PrepAttachDataUtil.createTrainingStream());
 
-    PrepAttachDataUtil.testModel(model, 0.773706362961129);
+    PrepAttachDataUtil.testModel(model, SKIPPED_AVERAGING_ACCURACY);
 
     // serialize and load model, then check if it still works as expected
     ByteArrayOutputStream modelBytes = new ByteArrayOutputStream();
@@ -121,7 +123,7 @@ public class PerceptronPrepAttachTest {
 
     MaxentModel restoredModel = new BinaryPerceptronModelReader(
         new DataInputStream(new ByteArrayInputStream(modelBytes.toByteArray()))).getModel();
-    PrepAttachDataUtil.testModel(restoredModel, 0.773706362961129);
+    PrepAttachDataUtil.testModel(restoredModel, SKIPPED_AVERAGING_ACCURACY);
   }
 
   @Test

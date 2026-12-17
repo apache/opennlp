@@ -18,15 +18,20 @@
 package opennlp.tools.ml.perceptron;
 
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import opennlp.tools.ml.EventTrainer;
 import opennlp.tools.ml.PrepAttachDataUtil;
+import opennlp.tools.ml.model.Context;
 import opennlp.tools.ml.model.Event;
 import opennlp.tools.util.ObjectStream;
+import opennlp.tools.util.ObjectStreamUtils;
 import opennlp.tools.util.Parameters;
 import opennlp.tools.util.TrainingParameters;
 
@@ -64,6 +69,41 @@ public class PerceptronTrainerTest {
       IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class,
           () -> trainer.train(events));
       Assertions.assertEquals(MESSAGE, e.getMessage());
+    }
+  }
+
+  @Test
+  void testSkippedAveragingChangesModelParameters() throws IOException {
+    Context[] standard = trainWithSkippedAveraging(false);
+    Context[] skipped = trainWithSkippedAveraging(true);
+
+    Assertions.assertFalse(Arrays.equals(standard, skipped));
+  }
+
+  @Test
+  void testSkippedAveragingIsDisabledByDefault() throws IOException {
+    Assertions.assertArrayEquals(trainWithSkippedAveraging(false),
+        trainWithSkippedAveraging(null));
+  }
+
+  private static Context[] trainWithSkippedAveraging(Boolean skipped) throws IOException {
+    TrainingParameters params = new TrainingParameters();
+    params.put(Parameters.ALGORITHM_PARAM, PerceptronTrainer.PERCEPTRON_VALUE);
+    params.put(Parameters.CUTOFF_PARAM, 1);
+    params.put(Parameters.ITERATIONS_PARAM, 30);
+    params.put("Tolerance", 0.0);
+    params.put("StepSizeDecrease", 0.05);
+    if (skipped != null) {
+      params.put("UseSkippedAveraging", skipped.booleanValue());
+    }
+
+    // Opposite labels for the same feature prevent convergence before skipping can start.
+    List<Event> examples = List.of(
+        new Event("a", new String[] {"shared"}),
+        new Event("b", new String[] {"shared"}));
+    try (ObjectStream<Event> events = ObjectStreamUtils.createObjectStream(examples)) {
+      PerceptronModel model = (PerceptronModel) new PerceptronTrainer(params).train(events);
+      return (Context[]) model.getDataStructures()[0];
     }
   }
 }
