@@ -170,8 +170,8 @@ public class POSSample implements Sample {
    * Parses a {@code sentenceString} using the default separator character ({@code '_'}).
    * <p>
    * Since 3.1.0, tokens that leave an empty word or tag (such as {@code "_NN"} or
-   * {@code "word_"}) are rejected with {@link InvalidFormatException}, so stream callers
-   * like {@code WordTagSampleStream} skip sentences containing such tokens with a warning.
+   * {@code "word_"}) are rejected with {@link InvalidFormatException}. For sentences that
+   * contain such tokens, {@code WordTagSampleStream} logs a warning and returns an empty sample.
    *
    * @param sentenceString The sentence to be parsed.
    * @return A valid {@link POSSample} result.
