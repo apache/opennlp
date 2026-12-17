@@ -126,7 +126,10 @@ String[] tags = tagger.tag(sent);]]>
 <![CDATA[About_ADV 10_NUM Euro_PROPN ,_PUNCT I_PRON reckon._PUNCT
 That_PRON sounds_VERB good_ADJ ._PUNCT]]>
 			</screen>
-			Each sentence must be in one line. The token/tag pairs are combined with "_".
+			Each sentence must be in one line. By default, token/tag pairs are combined with "_";
+			a custom non-whitespace separator character can be configured via <code>-separator</code>
+			on the CLI (or via <code>POSSample.parse(String, char)</code> and
+			<code>WordTagSampleStream(ObjectStream, char)</code>).
 			The token/tag pairs are whitespace separated. The data format does not
 			define a document boundary. If a document boundary should be included in the
 			training material it is suggested to use an empty line.
@@ -148,7 +151,7 @@ That_PRON sounds_VERB good_ADJ ._PUNCT]]>
 Usage: opennlp POSTaggerTrainer[.conllx] [-type maxent|perceptron|perceptron_sequence] \
                [-dict dictionaryPath] [-ngram cutoff] [-params paramsFile] [-iterations num] \
                [-cutoff num] -model modelFile -lang language -data sampleData \
-               [-encoding charsetName]
+               [-encoding charsetName] [-separator char]
 
 Arguments description:
         -type maxent|perceptron|perceptron_sequence
@@ -170,7 +173,9 @@ Arguments description:
         -data sampleData
                 data to be used, usually a file name.
         -encoding charsetName
-                encoding for reading and writing text, if absent the system default is used.]]>
+                encoding for reading and writing text, if absent the system default is used.
+        -separator char
+                non-whitespace character used to separate a word from its POS tag (must not appear in any tag; samples are still written out with '_'), default is '_'.]]>
 			 </screen>
 		</para>
 		<para>

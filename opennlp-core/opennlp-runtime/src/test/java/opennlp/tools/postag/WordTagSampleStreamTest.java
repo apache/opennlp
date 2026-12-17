@@ -62,4 +62,93 @@ public class WordTagSampleStreamTest {
       Assertions.assertNotNull(stream.read());
     }
   }
+
+  /**
+   * Tests that {@link WordTagSampleStream} correctly reads POS samples when
+   * a custom separator character is specified.
+   */
+  @Test
+  void testParseSimpleSampleWithCustomSeparator() throws IOException {
+
+    Collection<String> sampleString = new ArrayList<>(1);
+    // Use '/' as the separator instead of '_'
+    sampleString.add("This/x1 is/x2 a/x3 test/x4 sentence/x5 ./x6");
+
+    try (WordTagSampleStream stream =
+             new WordTagSampleStream(new CollectionObjectStream<>(sampleString), '/')) {
+      POSSample sample = stream.read();
+      String[] words = sample.getSentence();
+
+      Assertions.assertEquals("This", words[0]);
+      Assertions.assertEquals("is", words[1]);
+      Assertions.assertEquals("a", words[2]);
+      Assertions.assertEquals("test", words[3]);
+      Assertions.assertEquals("sentence", words[4]);
+      Assertions.assertEquals(".", words[5]);
+
+      String[] tags = sample.getTags();
+      Assertions.assertEquals("x1", tags[0]);
+      Assertions.assertEquals("x2", tags[1]);
+      Assertions.assertEquals("x3", tags[2]);
+      Assertions.assertEquals("x4", tags[3]);
+      Assertions.assertEquals("x5", tags[4]);
+      Assertions.assertEquals("x6", tags[5]);
+
+      Assertions.assertNull(stream.read());
+    }
+  }
+
+  /**
+   * Tests that a malformed line (missing the custom separator) results in an
+   * empty {@link POSSample} rather than an exception, consistent with existing
+   * error-recovery behaviour.
+   */
+  @Test
+  void testParseInvalidLineWithCustomSeparatorYieldsEmptySample() throws IOException {
+
+    Collection<String> sampleString = new ArrayList<>(1);
+    // tokens have '_' but we expect '/', so parsing should fail gracefully
+    sampleString.add("the_DT stories_NNS");
+
+    try (WordTagSampleStream stream =
+             new WordTagSampleStream(new CollectionObjectStream<>(sampleString), '/')) {
+      POSSample sample = stream.read();
+      Assertions.assertNotNull(sample);
+      Assertions.assertEquals(0, sample.getSentence().length);
+      Assertions.assertEquals(0, sample.getTags().length);
+    }
+  }
+
+  /**
+   * Tests that creating {@link WordTagSampleStream} with a whitespace separator
+   * fails fast with {@link IllegalArgumentException}.
+   */
+  @Test
+  void testConstructorRejectsWhitespaceSeparator() {
+    Collection<String> sampleString = new ArrayList<>(1);
+    sampleString.add("the DT");
+    Assertions.assertThrows(IllegalArgumentException.class,
+        () -> new WordTagSampleStream(new CollectionObjectStream<>(sampleString), ' '));
+  }
+
+  /**
+   * Tests that custom separator tokens with empty words or tags produce an empty sample.
+   */
+  @Test
+  void testReadWithEmptyWordOrTagCustomSeparator() throws IOException {
+    Collection<String> sampleString = new ArrayList<>(2);
+    sampleString.add("the/DT /NNS");
+    sampleString.add("the/DT stories/");
+    try (WordTagSampleStream stream =
+             new WordTagSampleStream(new CollectionObjectStream<>(sampleString), '/')) {
+      POSSample first = stream.read();
+      Assertions.assertNotNull(first);
+      Assertions.assertEquals(0, first.getSentence().length);
+      Assertions.assertEquals(0, first.getTags().length);
+      POSSample second = stream.read();
+      Assertions.assertNotNull(second);
+      Assertions.assertEquals(0, second.getSentence().length);
+      Assertions.assertEquals(0, second.getTags().length);
+    }
+  }
 }
