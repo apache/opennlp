@@ -17,15 +17,20 @@
 
 package opennlp.spellcheck.symspell;
 
+import java.time.Duration;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import opennlp.spellcheck.SuggestItem;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /**
  * Coverage of {@link SymSpell#lookupCompound}: merging run-on words, splitting
@@ -198,6 +203,53 @@ public class SymSpellCompoundTest {
     assertEquals(1, r.size());
     assertEquals("hello world", r.get(0).term());
     assertEquals(0, r.get(0).editDistance());
+  }
+
+  // ------------------------------------------------------------------
+  // Edit distance of the phrase and cost on long input.
+  // ------------------------------------------------------------------
+
+  /**
+   * Tests the distance of a phrase whose words are kept, corrected, split or merged. An unknown
+   * word that is kept does not add to it.
+   */
+  @ParameterizedTest
+  @CsvSource(ignoreLeadingAndTrailingWhitespace = false, value = {
+      "the zzzzqqqq fox,the zzzzqqqq fox,0",
+      "teh quikc broen fxo,the quick brown fox,4",
+      "helloworld the helloworld,hello world the hello world,2",
+      "hel lo world,hello world,1",
+      "hello   world,hello world,2",
+      "zzzzqqqq helloworld zzzzqqqq,zzzzqqqq hello world zzzzqqqq,1"})
+  void reportsDistanceOfPhrase(String input, String expected, int distance) {
+    final SuggestItem corrected = tiny.lookupCompound(input, 2).get(0);
+    assertEquals(expected, corrected.term());
+    assertEquals(distance, corrected.editDistance());
+  }
+
+  /**
+   * Tests that the time for a long phrase does not grow with the square of its length.
+   */
+  @Test
+  void correctsLongPhraseInLinearTime() {
+    final int repetitions = 50_000;
+    final SuggestItem corrected = assertTimeoutPreemptively(Duration.ofSeconds(20),
+        () -> tiny.lookupCompound("helloworld ".repeat(repetitions), 2).get(0));
+    assertEquals("hello world ".repeat(repetitions).trim(), corrected.term());
+    assertEquals(repetitions, corrected.editDistance());
+  }
+
+  /**
+   * Tests that the time for a long token does not grow with the square of its length.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"helloworld", "zzzzzzzzzz"})
+  void keepsLongTokenInLinearTime(String unit) {
+    final String token = unit.repeat(300_000);
+    final SuggestItem corrected = assertTimeoutPreemptively(Duration.ofSeconds(20),
+        () -> tiny.lookupCompound(token, 2).get(0));
+    assertEquals(token, corrected.term());
+    assertEquals(0, corrected.editDistance());
   }
 
   private static String cp(int codePoint) {

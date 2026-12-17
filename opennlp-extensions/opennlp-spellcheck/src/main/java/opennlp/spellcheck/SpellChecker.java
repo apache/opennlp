@@ -76,6 +76,10 @@ public interface SpellChecker {
    * no tokens to correct, so the returned singleton holds a suggestion whose term is the
    * empty string at edit distance {@code 0}.</p>
    *
+   * <p>The edit distance of the returned suggestion is the sum of the distances between each
+   * corrected part and the section of {@code input} it replaces. It can exceed the distance
+   * between {@code input} and the corrected phrase as a whole.</p>
+   *
    * @param input           the input phrase to correct; must not be {@code null}
    * @param maxEditDistance the maximum edit distance per token; must not be negative
    * @return a singleton list holding the best correction of the whole input; never {@code null}
