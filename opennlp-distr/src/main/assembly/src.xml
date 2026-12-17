@@ -35,6 +35,7 @@
         <exclude>**/target/**</exclude>
         <exclude>**/.*/**</exclude>
         <exclude>**/pom.xml.releaseBackup</exclude>
+        <exclude>**/dependency-reduced-pom.xml</exclude>
         <exclude>**/release.properties</exclude>
         <!-- IntelliJ project files; the .idea directory is covered by '**/.*/**' -->
         <exclude>**/*.iml</exclude>

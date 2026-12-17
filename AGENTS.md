@@ -26,7 +26,8 @@ the same rules.
 - `opennlp-core`: `opennlp-runtime` (the components), `opennlp-ml` (the shared
   `opennlp-ml-commons` plus the maxent, perceptron, naive Bayes and libsvm
   implementations, and `opennlp-dl` and `opennlp-dl-gpu` for ONNX models),
-  `opennlp-formats`, `opennlp-cli` and `opennlp-model-resolver`.
+  `opennlp-formats`, `opennlp-cli`, `opennlp-model-resolver` and
+  `opennlp-core-shaded` (a single jar for the module path).
 - `opennlp-tools`: the end-user toolkit that bundles the core modules.
 - `opennlp-extensions`: Morfologik, spell checking and UIMA.
 - `opennlp-docs`: the manual in DocBook (`src/docbkx`).
