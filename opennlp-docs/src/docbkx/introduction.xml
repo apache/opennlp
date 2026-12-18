@@ -111,7 +111,9 @@ under the License.
             <title>Setting up</title>
             <para>
                 OpenNLP script uses JAVA_CMD and JAVA_HOME variables to determine which command to
-                use to execute Java virtual machine.
+                use to execute Java virtual machine. You can also set JAVA_HEAP (for example,
+                2G) to configure the maximum heap size (-Xmx) or JAVA_OPTS to pass additional
+                options to the JVM.
             </para>
             <para>
                 OpenNLP script uses OPENNLP_HOME variable to determine the location of the binary

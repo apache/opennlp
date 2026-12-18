@@ -47,6 +47,6 @@ IF "%OPENNLP_HOME%" == "" (
 
 SET CLASSPATH="%OPENNLP_HOME%\lib\*"
 
-%JAVA_CMD% %HEAP% "-Dlog4j.configurationFile=%OPENNLP_HOME%\conf\log4j2.xml" -cp %CLASSPATH% opennlp.tools.cmdline.CLI %*
+%JAVA_CMD% %HEAP% %JAVA_OPTS% "-Dlog4j.configurationFile=%OPENNLP_HOME%\conf\log4j2.xml" -cp %CLASSPATH% opennlp.tools.cmdline.CLI %*
 
 ENDLOCAL
