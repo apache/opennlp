@@ -434,7 +434,7 @@ public class ResourceInstallerHttpTest {
    * A scripted HTTP server on a loopback socket. Each registered route writes a raw
    * response for redirect, timeout, malformed-response, and size-limit tests.
    */
-  private static final class StubServer implements AutoCloseable {
+  static final class StubServer implements AutoCloseable {
 
     /** Writes a raw HTTP response to the connected client. */
     @FunctionalInterface

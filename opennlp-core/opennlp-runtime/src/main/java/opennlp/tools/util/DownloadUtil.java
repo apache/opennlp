@@ -22,9 +22,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.MalformedURLException;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
@@ -53,6 +55,13 @@ import opennlp.tools.util.model.BaseModel;
 
 /**
  * This class facilitates the downloading of pretrained OpenNLP models.
+ * <p>
+ * The {@code OPENNLP_DOWNLOAD_CONNECT_TIMEOUT_MS} and
+ * {@code OPENNLP_DOWNLOAD_READ_TIMEOUT_MS} system properties set the connection and
+ * read timeouts for model, checksum, and index requests. Values must be positive
+ * decimal integers in milliseconds; missing or invalid values use the defaults of 30
+ * and 60 seconds. The read timeout limits idle time during a read, not the total
+ * download time.
  */
 public class DownloadUtil {
 
@@ -63,6 +72,10 @@ public class DownloadUtil {
   private static final String MODEL_URI_PATH =
       System.getProperty("OPENNLP_DOWNLOAD_MODEL_PATH", "models/ud-models-1.3/");
   private static final String OPENNLP_DOWNLOAD_HOME = "OPENNLP_DOWNLOAD_HOME";
+  private static final String CONNECT_TIMEOUT_PROPERTY = "OPENNLP_DOWNLOAD_CONNECT_TIMEOUT_MS";
+  private static final String READ_TIMEOUT_PROPERTY = "OPENNLP_DOWNLOAD_READ_TIMEOUT_MS";
+  private static final int DEFAULT_CONNECT_TIMEOUT_MS = 30_000;
+  private static final int DEFAULT_READ_TIMEOUT_MS = 60_000;
   private static final String CHECKSUM_EXTENSION = ".sha512";
   private static final String INDEX_EXTENSION = ".index.html";
   private static final String TEMP_EXTENSION = ".tmp";
@@ -245,8 +258,10 @@ public class DownloadUtil {
   private static void downloadVerified(URL url, Path model) throws IOException {
     final Path temporary = temporarySibling(model);
     try {
-      try (InputStream in = url.openStream()) {
+      try (InputStream in = openDownloadStream(url)) {
         Files.copy(in, temporary);
+      } catch (SocketTimeoutException e) {
+        throw downloadTimeout("model", url, e);
       }
       final String checksumFile = downloadChecksumFile(url + CHECKSUM_EXTENSION, model);
       final String expectedChecksum = parseChecksum(checksumFile);
@@ -308,13 +323,46 @@ public class DownloadUtil {
     try {
       // Download SHA512 checksum file
       final URL hashSum = new URI(sha512).toURL();
-      try (BufferedReader reader = new BufferedReader(new InputStreamReader(hashSum.openStream()))) {
+      try (BufferedReader reader = new BufferedReader(
+          new InputStreamReader(openDownloadStream(hashSum)))) {
         return reader.readLine();
+      } catch (SocketTimeoutException e) {
+        throw downloadTimeout("checksum", hashSum, e);
       }
     } catch (URISyntaxException use) {
       throw new IOException("Expected SHA512 checksum could not be retrieved for " +
           model.getFileName(), use);
     }
+  }
+
+  private static InputStream openDownloadStream(URL url) throws IOException {
+    final URLConnection connection = url.openConnection();
+    connection.setConnectTimeout(positiveTimeout(CONNECT_TIMEOUT_PROPERTY, DEFAULT_CONNECT_TIMEOUT_MS));
+    connection.setReadTimeout(positiveTimeout(READ_TIMEOUT_PROPERTY, DEFAULT_READ_TIMEOUT_MS));
+    return connection.getInputStream();
+  }
+
+  private static int positiveTimeout(String property, int fallback) {
+    final String configured = System.getProperty(property);
+    if (configured != null) {
+      try {
+        final int value = Integer.parseInt(configured.trim());
+        if (value > 0) {
+          return value;
+        }
+      } catch (NumberFormatException ignored) {
+        // Use the default for invalid or out-of-range values.
+      }
+    }
+    return fallback;
+  }
+
+  private static SocketTimeoutException downloadTimeout(String resource, URL url,
+      SocketTimeoutException cause) {
+    final SocketTimeoutException failure =
+        new SocketTimeoutException("Timed out downloading " + resource + " from " + url);
+    failure.initCause(cause);
+    return failure;
   }
 
   /**
@@ -718,7 +766,7 @@ public class DownloadUtil {
     private String fetchPageIndex() {
       final StringBuilder html = new StringBuilder();
       try (BufferedReader br = new BufferedReader(
-          new InputStreamReader(indexUrl.openStream(), StandardCharsets.UTF_8))) {
+          new InputStreamReader(openDownloadStream(indexUrl), StandardCharsets.UTF_8))) {
         String line;
         while ((line = br.readLine()) != null) {
           html.append(line);
