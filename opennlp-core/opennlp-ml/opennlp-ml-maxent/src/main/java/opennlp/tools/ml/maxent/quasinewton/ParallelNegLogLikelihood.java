@@ -17,57 +17,125 @@
 
 package opennlp.tools.ml.maxent.quasinewton;
 
-import java.lang.reflect.Constructor;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import opennlp.tools.ml.ArrayMath;
 import opennlp.tools.ml.model.DataIndexer;
+import opennlp.tools.util.ParamChecks;
 import opennlp.tools.util.TrainingParameters;
 
 /**
  * Evaluates {@link NegLogLikelihood negative log-likelihood} and
  * its gradient in parallel.
+ * <p>
+ * An evaluation first computes the normalizer of every context, in parallel over
+ * ranges of contexts. The gradient is then computed in parallel over blocks of a
+ * range of outcomes and a range of contexts. A block writes only the section of the
+ * gradient that belongs to its outcomes, so the blocks of the first context range
+ * share one gradient vector. If there are at most half as many outcomes as threads,
+ * the remaining threads take further context ranges; each of these writes a partial
+ * gradient that is added to the gradient afterwards. Such partial gradients
+ * together hold at most {@code threads * numFeatures} values.
+ * <p>
+ * Values are identical to those of {@link NegLogLikelihood}. Gradients are identical
+ * if no partial gradients are needed and otherwise differ only by rounding; for a
+ * given number of threads they are always deterministic.
+ * <p>
+ * The worker threads are daemon threads, kept between evaluations and ended once
+ * they have been idle for a short time, so an instance needs no explicit shutdown.
  *
  * @see Function
  */
 public class ParallelNegLogLikelihood extends NegLogLikelihood {
 
-  private static final Logger logger = LoggerFactory.getLogger(ParallelNegLogLikelihood.class);
+  private static final long IDLE_THREAD_TIMEOUT_SECONDS = 30;
+  private static final String THREAD_NAME_PREFIX = "opennlp-qn-worker-";
 
-  // Number of threads
-  private final int threads;
+  private final ThreadPoolExecutor executor;
 
-  // Partial value of negative log-likelihood to be computed by each thread
-  private final double[] negLogLikelihoodThread;
+  // Tasks over disjoint ranges of contexts
+  private final List<ContextRangeTask> contextTasks;
 
-  // Partial gradient
-  private final double[][] gradientThread;
+  // Tasks over disjoint blocks of an outcome range and a context range
+  private final List<GradientBlockTask> gradientTasks;
+
+  // Tasks that add the partial gradients to the gradient, over disjoint index ranges
+  private final List<MergeTask> mergeTasks;
+
+  // Gradients of the context ranges after the first, empty if there is only one
+  private final double[][] partialGradients;
+
+  // Log of the normalizer of each context at the current point
+  private final double[] logNormalizers;
+
+  // Weighted log-likelihood of each context at the current point
+  private final double[] contextLogLikelihoods;
+
+  // The point of the running evaluation, published to the tasks by the executor
+  private double[] point;
 
   /**
    * @param indexer The {@link DataIndexer} to use as input provider.
-   * @param threads The number of thread to compute with in parallel.
+   * @param threads The number of threads to compute with in parallel.
    *                Must be greater than {@code 0}.
-   * @throws IllegalArgumentException Thrown if parameters were invalid.
+   * @throws IllegalArgumentException Thrown if {@code threads} is not positive.
    */
   public ParallelNegLogLikelihood(DataIndexer<TrainingParameters> indexer, int threads) {
     super(indexer);
+    ParamChecks.requirePositive(threads, "threads");
 
-    if (threads <= 0)
-      throw new IllegalArgumentException(
-          "Number of threads must 1 or larger");
+    this.logNormalizers = new double[numContexts];
+    this.contextLogLikelihoods = new double[numContexts];
 
-    this.threads                = threads;
-    this.negLogLikelihoodThread = new double[threads];
-    this.gradientThread         = new double[threads][dimension];
+    int numContextTasks = Math.min(threads, numContexts);
+    this.contextTasks = new ArrayList<>(numContextTasks);
+    for (int t = 0; t < numContextTasks; t++) {
+      contextTasks.add(new ContextRangeTask(rangeStart(t, numContextTasks, numContexts),
+          rangeStart(t + 1, numContextTasks, numContexts)));
+    }
+
+    int numOutcomeRanges = Math.max(1, Math.min(threads, numOutcomes));
+    int numContextRanges = Math.max(1, Math.min(threads / numOutcomeRanges, numContexts));
+    this.partialGradients = new double[numContextRanges - 1][dimension];
+    this.gradientTasks = new ArrayList<>(numOutcomeRanges * numContextRanges);
+    for (int c = 0; c < numContextRanges; c++) {
+      double[] target = c == 0 ? gradient : partialGradients[c - 1];
+      for (int r = 0; r < numOutcomeRanges; r++) {
+        gradientTasks.add(new GradientBlockTask(
+            rangeStart(r, numOutcomeRanges, numOutcomes),
+            rangeStart(r + 1, numOutcomeRanges, numOutcomes),
+            rangeStart(c, numContextRanges, numContexts),
+            rangeStart(c + 1, numContextRanges, numContexts), target));
+      }
+    }
+
+    int numMergeTasks = partialGradients.length == 0 ? 0 : Math.min(threads, dimension);
+    this.mergeTasks = new ArrayList<>(numMergeTasks);
+    for (int t = 0; t < numMergeTasks; t++) {
+      mergeTasks.add(new MergeTask(rangeStart(t, numMergeTasks, dimension),
+          rangeStart(t + 1, numMergeTasks, dimension)));
+    }
+
+    int poolSize = Math.max(1, Math.max(numContextTasks,
+        Math.max(gradientTasks.size(), numMergeTasks)));
+    AtomicInteger threadCount = new AtomicInteger();
+    this.executor = new ThreadPoolExecutor(poolSize, poolSize,
+        IDLE_THREAD_TIMEOUT_SECONDS, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
+        runnable -> {
+          Thread thread = new Thread(runnable, THREAD_NAME_PREFIX + threadCount.incrementAndGet());
+          thread.setDaemon(true);
+          return thread;
+        });
+    executor.allowCoreThreadTimeOut(true);
   }
 
   /**
@@ -84,14 +152,13 @@ public class ParallelNegLogLikelihood extends NegLogLikelihood {
       throw new IllegalArgumentException(
           "x is invalid, its dimension is not equal to domain dimension.");
 
-    // Compute partial value of negative log-likelihood in each thread
-    computeInParallel(x, NegLLComputeTask.class);
+    point = x;
+    runAll(contextTasks);
 
     double negLogLikelihood = 0;
-    for (int t = 0; t < threads; t++) {
-      negLogLikelihood += negLogLikelihoodThread[t];
+    for (int ci = 0; ci < numContexts; ci++) {
+      negLogLikelihood -= contextLogLikelihoods[ci];
     }
-
     return negLogLikelihood;
   }
 
@@ -109,172 +176,164 @@ public class ParallelNegLogLikelihood extends NegLogLikelihood {
       throw new IllegalArgumentException(
           "x is invalid, its dimension is not equal to the function.");
 
-    // Compute partial gradient in each thread
-    computeInParallel(x, GradientComputeTask.class);
-
-    // Accumulate gradient
-    for (int i = 0; i < dimension; i++) {
-      gradient[i] = 0;
-      for (int t = 0; t < threads; t++) {
-        gradient[i] += gradientThread[t][i];
-      }
+    point = x;
+    runAll(contextTasks);
+    runAll(gradientTasks);
+    if (!mergeTasks.isEmpty()) {
+      runAll(mergeTasks);
     }
-
     return gradient;
   }
 
   /**
-   * Computes the specified tasks in parallel.
+   * Returns the start of range {@code index} when {@code size} elements are split
+   * into {@code ranges} contiguous ranges whose sizes differ by at most one.
    */
-  private void computeInParallel(double[] x, Class<? extends ComputeTask> taskClass) {
+  private int rangeStart(int index, int ranges, int size) {
+    return (int) ((long) index * size / ranges);
+  }
 
-    ExecutorService executor = Executors.newFixedThreadPool(threads, runnable -> {
-      Thread thread = new Thread(runnable);
-      thread.setName(
-          "opennlp.tools.ml.maxent.quasinewton.ParallelNegLogLikelihood.computeInParallel()");
-      thread.setDaemon(true);
-      return thread;
-    });
-
-    int taskSize = numContexts / threads;
-    int leftOver = numContexts % threads;
-
+  /**
+   * Runs the tasks on the worker threads and waits until all of them are done.
+   */
+  private void runAll(List<? extends Callable<Void>> tasks) {
     try {
-      Constructor<? extends ComputeTask> cons = taskClass.getConstructor(
-          ParallelNegLogLikelihood.class,
-          int.class, int.class, int.class, double[].class);
-
-      List<Future<?>> futures = new ArrayList<>();
-      for (int i = 0; i < threads; i++) {
-        if (i != threads - 1)
-          futures.add(executor.submit(
-              cons.newInstance(this, i, i * taskSize, taskSize, x)));
-        else
-          futures.add(executor.submit(
-              cons.newInstance(this, i, i * taskSize, taskSize + leftOver, x)));
-      }
-
-      for (Future<?> future: futures)
+      for (Future<Void> future : executor.invokeAll(tasks)) {
         future.get();
-
-    } catch (Exception e) {
-      logger.error(e.getLocalizedMessage(), e);
-    }
-
-    executor.shutdown();
-  }
-
-  /**
-   * A {@link ComputeTask} that is computed in parallel.
-   */
-  static abstract class ComputeTask implements Callable<ComputeTask> {
-
-    final int threadIndex;
-
-    // Start index of contexts to compute
-    final int startIndex;
-
-    // Number of contexts to compute
-    final int length;
-
-    final double[] x;
-
-    public ComputeTask(int threadIndex, int startIndex, int length, double[] x) {
-      this.threadIndex = threadIndex;
-      this.startIndex  = startIndex;
-      this.length      = length;
-      this.x           = x;
-    }
-  }
-
-  /**
-   * A {@link ComputeTask} for computing partial value of negative log-likelihood.
-   */
-  class NegLLComputeTask extends ComputeTask {
-
-    final double[] tempSums;
-
-    public NegLLComputeTask(int threadIndex, int startIndex, int length, double[] x) {
-      super(threadIndex, startIndex, length, x);
-      this.tempSums = new double[numOutcomes];
-    }
-
-    @Override
-    public NegLLComputeTask call() {
-      int ci, oi, ai, vectorIndex, outcome;
-      double predValue, logSumOfExps;
-      negLogLikelihoodThread[threadIndex] = 0;
-
-      for (ci = startIndex; ci < startIndex + length; ci++) {
-        for (oi = 0; oi < numOutcomes; oi++) {
-          tempSums[oi] = 0;
-          for (ai = 0; ai < contexts[ci].length; ai++) {
-            vectorIndex = indexOf(oi, contexts[ci][ai]);
-            predValue = values != null ? values[ci][ai] : 1.0;
-            tempSums[oi] += predValue * x[vectorIndex];
-          }
-        }
-
-        logSumOfExps = ArrayMath.logSumOfExps(tempSums);
-
-        outcome = outcomeList[ci];
-        negLogLikelihoodThread[threadIndex] -=
-            (tempSums[outcome] - logSumOfExps) * numTimesEventsSeen[ci];
       }
-
-      return this;
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("Interrupted while computing the negative log-likelihood", e);
+    } catch (ExecutionException e) {
+      Throwable cause = e.getCause();
+      if (cause instanceof RuntimeException runtimeException) {
+        throw runtimeException;
+      }
+      if (cause instanceof Error error) {
+        throw error;
+      }
+      throw new IllegalStateException(cause);
     }
   }
 
   /**
-   * A {@link ComputeTask} for computing partial gradient.
+   * Computes the log normalizer and the weighted log-likelihood of each context in a
+   * range of contexts.
    */
-  class GradientComputeTask extends ComputeTask {
+  private final class ContextRangeTask implements Callable<Void> {
 
-    final double[] expectation;
+    private final int start;
+    private final int end;
+    private final double[] scores;
 
-    public GradientComputeTask(int threadIndex, int startIndex, int length, double[] x) {
-      super(threadIndex, startIndex, length, x);
-      this.expectation = new double[numOutcomes];
+    private ContextRangeTask(int start, int end) {
+      this.start = start;
+      this.end = end;
+      this.scores = new double[numOutcomes];
     }
 
     @Override
-    public GradientComputeTask call() {
+    public Void call() {
+      final double[] x = point;
       int ci, oi, ai, vectorIndex;
       double predValue, logSumOfExps;
-      int empirical;
 
-      // Reset gradientThread
-      Arrays.fill(gradientThread[threadIndex], 0);
-
-      for (ci = startIndex; ci < startIndex + length; ci++) {
+      for (ci = start; ci < end; ci++) {
         for (oi = 0; oi < numOutcomes; oi++) {
-          expectation[oi] = 0;
+          scores[oi] = 0;
           for (ai = 0; ai < contexts[ci].length; ai++) {
             vectorIndex = indexOf(oi, contexts[ci][ai]);
             predValue = values != null ? values[ci][ai] : 1.0;
-            expectation[oi] += predValue * x[vectorIndex];
+            scores[oi] += predValue * x[vectorIndex];
           }
         }
 
-        logSumOfExps = ArrayMath.logSumOfExps(expectation);
+        logSumOfExps = ArrayMath.logSumOfExps(scores);
+        logNormalizers[ci] = logSumOfExps;
+        contextLogLikelihoods[ci] =
+            (scores[outcomeList[ci]] - logSumOfExps) * numTimesEventsSeen[ci];
+      }
+      return null;
+    }
+  }
 
-        for (oi = 0; oi < numOutcomes; oi++) {
-          expectation[oi] = StrictMath.exp(expectation[oi] - logSumOfExps);
-        }
+  /**
+   * Computes the contribution of a range of contexts to the gradient entries of a
+   * range of outcomes and writes it to the section of those outcomes in a target
+   * vector. Requires the log normalizers of all contexts at the same point.
+   */
+  private final class GradientBlockTask implements Callable<Void> {
 
-        for (oi = 0; oi < numOutcomes; oi++) {
-          empirical = outcomeList[ci] == oi ? 1 : 0;
-          for (ai = 0; ai < contexts[ci].length; ai++) {
-            vectorIndex = indexOf(oi, contexts[ci][ai]);
+    private final int outcomeStart;
+    private final int outcomeEnd;
+    private final int contextStart;
+    private final int contextEnd;
+    private final double[] target;
+
+    private GradientBlockTask(int outcomeStart, int outcomeEnd, int contextStart,
+                              int contextEnd, double[] target) {
+      this.outcomeStart = outcomeStart;
+      this.outcomeEnd = outcomeEnd;
+      this.contextStart = contextStart;
+      this.contextEnd = contextEnd;
+      this.target = target;
+    }
+
+    @Override
+    public Void call() {
+      final double[] x = point;
+      int ci, oi, ai, vectorIndex;
+      double predValue, score, expectation;
+      int empirical;
+      int[] context;
+
+      Arrays.fill(target, indexOf(outcomeStart, 0), indexOf(outcomeEnd, 0), 0);
+
+      for (ci = contextStart; ci < contextEnd; ci++) {
+        context = contexts[ci];
+        for (oi = outcomeStart; oi < outcomeEnd; oi++) {
+          score = 0;
+          for (ai = 0; ai < context.length; ai++) {
+            vectorIndex = indexOf(oi, context[ai]);
             predValue = values != null ? values[ci][ai] : 1.0;
-            gradientThread[threadIndex][vectorIndex] +=
-                predValue * (expectation[oi] - empirical) * numTimesEventsSeen[ci];
+            score += predValue * x[vectorIndex];
+          }
+
+          expectation = StrictMath.exp(score - logNormalizers[ci]);
+          empirical = outcomeList[ci] == oi ? 1 : 0;
+          for (ai = 0; ai < context.length; ai++) {
+            vectorIndex = indexOf(oi, context[ai]);
+            predValue = values != null ? values[ci][ai] : 1.0;
+            target[vectorIndex] +=
+                predValue * (expectation - empirical) * numTimesEventsSeen[ci];
           }
         }
       }
+      return null;
+    }
+  }
 
-      return this;
+  /**
+   * Adds the partial gradients, in order, to a range of entries of the gradient.
+   */
+  private final class MergeTask implements Callable<Void> {
+
+    private final int start;
+    private final int end;
+
+    private MergeTask(int start, int end) {
+      this.start = start;
+      this.end = end;
+    }
+
+    @Override
+    public Void call() {
+      for (double[] partialGradient : partialGradients) {
+        for (int i = start; i < end; i++) {
+          gradient[i] += partialGradient[i];
+        }
+      }
+      return null;
     }
   }
 }
