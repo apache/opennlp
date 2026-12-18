@@ -81,6 +81,7 @@ Currently, the library has different modules:
 * `opennlp-model-resolver` : Classes for discovering and loading Apache OpenNLP models from the classpath.
 * `opennlp-formats` : Support for reading and writing various NLP training and data formats.
 * `opennlp-cli` : The command-line tools for training, evaluating, and running models.
+* `opennlp-core-shaded` : The API, runtime, ML and formats modules in a single jar for use on the Java module path.
 * `opennlp-tools` : The full end-user toolkit with all core components and utilities in its executable form.
 * `opennlp-morfologik` : Extension module providing Morfologik-based dictionary and stemming support.
 * `opennlp-spellcheck` : Extension module providing SymSpell-based, language-agnostic spell correction.
@@ -109,6 +110,8 @@ You can import the core toolkit directly from Maven or Gradle:
 ```
 
 Note: `opennlp-runtime` ships with the MaxEnt ML implementation by default. If you need other ML implementations, please add the corresponding dependencies as well.
+
+On the Java module path, use `opennlp-core-shaded` instead. The individual jars share packages and cannot be loaded as modules together. The [manual](https://opennlp.apache.org/docs/) describes its use in the chapter "Project Structure".
 
 #### Gradle
 

@@ -37,6 +37,7 @@
     <module>opennlp-runtime</module>
     <module>opennlp-cli</module>
     <module>opennlp-formats</module>
+    <module>opennlp-core-shaded</module>
   </modules>
 
 </project>

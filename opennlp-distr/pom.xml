@@ -73,6 +73,11 @@
       <groupId>org.apache.opennlp</groupId>
       <artifactId>opennlp-ml-bayes</artifactId>
     </dependency>
+    <!-- OpenNLP Core as a single jar for the module path -->
+    <dependency>
+      <groupId>org.apache.opennlp</groupId>
+      <artifactId>opennlp-core-shaded</artifactId>
+    </dependency>
     <!-- OpenNLP Toolkit -->
     <dependency>
       <groupId>org.apache.opennlp</groupId>
