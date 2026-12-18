@@ -53,6 +53,9 @@ import opennlp.tools.util.StringUtil;
  */
 public final class SymSpell implements SpellChecker {
 
+  /** A limit for {@link EditDistance} that no distance between two strings exceeds. */
+  private static final int NO_DISTANCE_LIMIT = Integer.MAX_VALUE - 1;
+
   private final int maxDictionaryEditDistance;
   private final int prefixLength;
   private final long countThreshold;
@@ -406,6 +409,9 @@ public final class SymSpell implements SpellChecker {
 
     final String[] termList = StringUtil.splitOnUnicodeWhitespace(input);
     final List<SuggestItem> suggestionParts = new ArrayList<>();
+    // The index of the first term each part corrects. Every iteration adds one part, except
+    // when it merges its term into the previous part.
+    final List<Integer> firstTerms = new ArrayList<>();
 
     boolean lastCombi = false;
     for (int i = 0; i < termList.length; i++) {
@@ -436,6 +442,7 @@ public final class SymSpell implements SpellChecker {
         }
       }
       lastCombi = false;
+      firstTerms.add(i);
 
       // Never split a token that is already correct (ed==0) or is a single character.
       if (!suggestions.isEmpty()
@@ -448,7 +455,8 @@ public final class SymSpell implements SpellChecker {
       // correction (if any) seeded as the candidate to beat.
       SuggestItem suggestionSplitBest = suggestions.isEmpty() ? null : suggestions.get(0);
       if (termList[i].length() > 1) {
-        for (int j = 1; j < termList[i].length(); j++) {
+        final int splitEnd = isSplittable(termList[i], maxEditDistance) ? termList[i].length() : 0;
+        for (int j = 1; j < splitEnd; j++) {
           final String part1 = termList[i].substring(0, j);
           final String part2 = termList[i].substring(j);
           final List<SuggestItem> suggestions1 = lookup(part1, Verbosity.TOP, maxEditDistance);
@@ -533,18 +541,65 @@ public final class SymSpell implements SpellChecker {
       freqProduct *= (double) part.frequency() / n;
     }
 
-    final String corrected = joined.toString();
-    // Trim on the same set the terms were split on, so the distance is not inflated.
-    final int distance = editDistance.distance(
-        StringUtil.trimUnicodeWhitespace(input), corrected, Integer.MAX_VALUE - 1);
+    final int distance = phraseDistance(input, termList, suggestionParts, firstTerms);
     final long frequency = (long) freqProduct;
-    return Collections.singletonList(
-        new SuggestItem(corrected, Math.max(distance, 0), frequency));
+    return Collections.singletonList(new SuggestItem(joined.toString(), distance, frequency));
   }
 
   // ------------------------------------------------------------------
   // Internals
   // ------------------------------------------------------------------
+
+  /**
+   * Checks whether a term is short enough to consist of two dictionary terms. Both parts of a
+   * longer term cannot be within reach of the longest indexed term.
+   *
+   * @param term The term to check.
+   * @param maxEditDistance The maximum edit distance of each part.
+   * @return Whether a split of the term can yield suggestions for both parts.
+   */
+  private boolean isSplittable(String term, int maxEditDistance) {
+    return term.codePointCount(0, term.length()) <= 2L * (maxLength + (long) maxEditDistance);
+  }
+
+  /**
+   * Sums the distances between each part and the section of the input it corrects, and between
+   * the whitespace that separates these sections and a single space. Whitespace around the
+   * phrase does not count. The effort is linear in the length of the input.
+   *
+   * @param input The input phrase.
+   * @param terms The terms of the input in order.
+   * @param parts The corrections in order.
+   * @param firstTerms The index of the first term of each part.
+   * @return The distance, at most {@link Integer#MAX_VALUE}.
+   */
+  private int phraseDistance(String input, String[] terms, List<SuggestItem> parts,
+      List<Integer> firstTerms) {
+    long distance = 0;
+    int end = 0;
+    for (int p = 0; p < parts.size(); p++) {
+      final int nextFirst = p + 1 < parts.size() ? firstTerms.get(p + 1) : terms.length;
+      final int previousEnd = end;
+      int start = -1;
+      for (int t = firstTerms.get(p); t < nextFirst; t++) {
+        // Only whitespace lies between the terms, so this finds the next one right after it.
+        final int termStart = input.indexOf(terms[t], end);
+        if (start < 0) {
+          start = termStart;
+        }
+        end = termStart + terms[t].length();
+      }
+      if (p > 0) {
+        distance += distanceOf(input.substring(previousEnd, start), " ");
+      }
+      distance += distanceOf(input.substring(start, end), parts.get(p).term());
+    }
+    return (int) Math.min(distance, Integer.MAX_VALUE);
+  }
+
+  private int distanceOf(String source, String target) {
+    return Math.max(editDistance.distance(source, target, NO_DISTANCE_LIMIT), 0);
+  }
 
   /**
    * @return the corpus normalization constant N used in the Naive Bayes combination: the
