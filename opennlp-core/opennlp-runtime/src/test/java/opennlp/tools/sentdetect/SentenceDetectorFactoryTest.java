@@ -20,10 +20,13 @@ package opennlp.tools.sentdetect;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.List;
 import java.util.Locale;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import opennlp.tools.dictionary.Dictionary;
 import opennlp.tools.sentdetect.DummySentenceDetectorFactory.DummyDictionary;
@@ -160,6 +163,33 @@ public class SentenceDetectorFactoryTest extends AbstractSentenceDetectorTest {
     Assertions.assertInstanceOf(DummySDContextGenerator.class, factory.getSDContextGenerator());
     Assertions.assertInstanceOf(DummyEOSScanner.class, factory.getEndOfSentenceScanner());
     Assertions.assertArrayEquals(eos, factory.getEOSCharacters());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ar", "ara"})
+  void testArabicEOSCharacters(String languageCode) {
+    char[] eos = new Factory().getEOSCharacters(languageCode);
+    Assertions.assertArrayEquals(new char[] { '\u061F', '.', '!', '?' }, eos);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ar", "ara"})
+  void testArabicSentenceEndCandidates(String languageCode) {
+    String text = "\u0647\u0644 \u0648\u0635\u0644\u062A\u061F \u0646\u0639\u0645 \u0648\u0635\u0644\u062A.";
+    EndOfSentenceScanner scanner = new Factory().createEndOfSentenceScanner(languageCode);
+    List<Integer> positions = scanner.getPositions(text);
+    Assertions.assertTrue(positions.contains(text.indexOf('\u061F')));
+    Assertions.assertTrue(positions.contains(text.lastIndexOf('.')));
+  }
+
+  @Test
+  void testExplicitEOSCharactersTakePrecedenceForArabic() {
+    char[] custom = new char[] { '.' };
+    SentenceDetectorFactory factory = new SentenceDetectorFactory("ar", false, null, custom);
+    String text = "\u0647\u0644 \u0648\u0635\u0644\u062A\u061F \u0646\u0639\u0645 \u0648\u0635\u0644\u062A.";
+    List<Integer> positions = factory.getEndOfSentenceScanner().getPositions(text);
+    Assertions.assertFalse(positions.contains(text.indexOf('\u061F')));
+    Assertions.assertTrue(positions.contains(text.lastIndexOf('.')));
   }
 
 }
