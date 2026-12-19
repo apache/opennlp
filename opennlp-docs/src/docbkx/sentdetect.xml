@@ -56,6 +56,11 @@ Rudolph Agnew, 55 years old and former chairman of Consolidated Gold Fields PLC,
 		for example 。, are configured, an end of sentence character that is directly followed by a Han, Hiragana or
 		Katakana word, optionally after a closing quote or bracket, is offered to the model as a sentence boundary.
 		</para>
+		<para>
+		For Arabic (<literal>ar</literal> or <literal>ara</literal>), the default scanner treats the Arabic
+		question mark (U+061F) as a possible sentence boundary alongside <literal>.</literal>, <literal>!</literal>
+		and <literal>?</literal>. An explicit set of end-of-sentence characters overrides these defaults.
+		</para>
 		
 		<section xml:id="tools.sentdetect.detection.cmdline">
 		<title>Sentence Detection Tool</title>

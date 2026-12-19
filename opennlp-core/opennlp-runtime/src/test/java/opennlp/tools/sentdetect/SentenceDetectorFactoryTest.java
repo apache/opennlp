@@ -26,6 +26,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import opennlp.tools.dictionary.Dictionary;
 import opennlp.tools.ml.model.MaxentModel;
@@ -39,6 +41,9 @@ import opennlp.tools.sentdetect.lang.th.SentenceContextGenerator;
  * Tests for the {@link SentenceDetectorME} class.
  */
 public class SentenceDetectorFactoryTest extends AbstractSentenceDetectorTest {
+
+  private static final String ARABIC_TEXT =
+      "\u0647\u0644 \u0648\u0635\u0644\u062A\u061F \u0646\u0639\u0645 \u0648\u0635\u0644\u062A.";
 
   @Test
   void testDefault() throws IOException {
@@ -164,6 +169,20 @@ public class SentenceDetectorFactoryTest extends AbstractSentenceDetectorTest {
     Assertions.assertInstanceOf(DummySDContextGenerator.class, factory.getSDContextGenerator());
     Assertions.assertInstanceOf(DummyEOSScanner.class, factory.getEndOfSentenceScanner());
     Assertions.assertArrayEquals(eos, factory.getEOSCharacters());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ar", "ara"})
+  void testArabicSentenceEndCandidates(String languageCode) {
+    EndOfSentenceScanner scanner = new Factory().createEndOfSentenceScanner(languageCode);
+    Assertions.assertEquals(List.of(7, 17), scanner.getPositions(ARABIC_TEXT));
+  }
+
+  @Test
+  void testExplicitEOSCharactersTakePrecedenceForArabic() {
+    char[] custom = {'.'};
+    SentenceDetectorFactory factory = new SentenceDetectorFactory("ar", false, null, custom);
+    Assertions.assertEquals(List.of(17), factory.getEndOfSentenceScanner().getPositions(ARABIC_TEXT));
   }
 
   @Test

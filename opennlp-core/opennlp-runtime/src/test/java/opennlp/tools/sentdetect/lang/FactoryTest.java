@@ -39,6 +39,9 @@ public class FactoryTest {
   /** U+06D4, U+061F, then {@code ! .}. */
   private static final char[] URDU = {'\u06D4', '\u061F', '!', '.'};
 
+  /** U+061F, then {@code . ! ?}. */
+  private static final char[] ARABIC = {'\u061F', '.', '!', '?'};
+
   private static final char[] DEFAULT = {'.', '!', '?'};
 
   private final Factory factory = new Factory();
@@ -60,6 +63,12 @@ public class FactoryTest {
   @ValueSource(strings = {"ur", "urd"})
   void testUrdu(String languageCode) {
     assertArrayEquals(URDU, factory.getEOSCharacters(languageCode));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ar", "ara"})
+  void testArabicEOSCharacters(String languageCode) {
+    assertArrayEquals(ARABIC, factory.getEOSCharacters(languageCode));
   }
 
   @ParameterizedTest
