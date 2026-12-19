@@ -202,7 +202,7 @@ public class SentenceDetectorFactory extends BaseToolFactory {
     if (eosChars != null && eosChars.length > 0) {
       return f.createEndOfSentenceScanner(eosChars);
     } else {
-      return f.createEndOfSentenceScanner(this.languageCode);
+      return f.createEndOfSentenceScanner(getLanguageCode());
     }
   }
 
@@ -222,7 +222,7 @@ public class SentenceDetectorFactory extends BaseToolFactory {
     if (eosChars != null && eosChars.length > 0) {
       return f.createSentenceContextGenerator(abbs, eosChars);
     } else {
-      return f.createSentenceContextGenerator(this.languageCode, abbs);
+      return f.createSentenceContextGenerator(getLanguageCode(), abbs);
     }
   }
 
