@@ -28,6 +28,11 @@ import opennlp.tools.sentdetect.lang.th.SentenceContextGenerator;
 
 public class Factory {
 
+  /**
+   * Arabic: the Arabic question mark (U+061F), then {@code . ! ?}.
+   */
+  public static final char[] arEosCharacters = new char[] { '\u061F', '.', '!', '?' };
+
   public static final char[] ptEosCharacters = new char[] { '.', '?', '!', ';',
       ':', '(', ')', '«', '»', '\'', '"' };
 
@@ -74,6 +79,8 @@ public class Factory {
       return ptEosCharacters;
     } else if ("jpn".equals(languageCode)) {
       return jpnEosCharacters;
+    } else if ("ar".equals(languageCode) || "ara".equals(languageCode)) {
+      return arEosCharacters;
     }
 
     return defaultEosCharacters;
