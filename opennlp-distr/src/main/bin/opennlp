@@ -44,7 +44,9 @@ OPENNLP_HOME=$(cd "$OPENNLP_HOME" && pwd)
 cd "$saveddir" || exit
 
 if [ -z "$JAVACMD" ] ; then
-  if [ -n "$JAVA_HOME"  ] ; then
+  if [ -n "$JAVA_CMD" ] ; then
+    JAVACMD="$JAVA_CMD"
+  elif [ -n "$JAVA_HOME" ] ; then
     JAVACMD="$JAVA_HOME/bin/java"
   else
     JAVACMD="$(which java)"
@@ -58,4 +60,5 @@ if [ -n "$JAVA_HEAP" ] ; then
   HEAP="-Xmx$JAVA_HEAP"
 fi
 
-$JAVACMD $HEAP -Dlog4j.configurationFile="$OPENNLP_HOME/conf/log4j2.xml" -cp "$CLASSPATH" opennlp.tools.cmdline.CLI "$@"
+# shellcheck disable=SC2086
+"$JAVACMD" $HEAP $JAVA_OPTS -Dlog4j.configurationFile="$OPENNLP_HOME/conf/log4j2.xml" -cp "$CLASSPATH" opennlp.tools.cmdline.CLI "$@"
