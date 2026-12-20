@@ -218,6 +218,23 @@ public class SentenceDetectorME implements SentenceDetector, Probabilistic {
     return pos;
   }
 
+  private static boolean isClosingPunctuation(int cp) {
+    final int type = Character.getType(cp);
+    return type == Character.END_PUNCTUATION || type == Character.FINAL_QUOTE_PUNCTUATION
+        || cp == '"' || cp == '\'';
+  }
+
+  private int getClosingPunctuationEnd(CharSequence s, int pos) {
+    while (pos < s.length()) {
+      final int cp = Character.codePointAt(s, pos);
+      if (!isClosingPunctuation(cp)) {
+        break;
+      }
+      pos += Character.charCount(cp);
+    }
+    return pos;
+  }
+
   /**
    * Detects the position of the first words of sentences in a {@link CharSequence}.
    *
@@ -236,11 +253,17 @@ public class SentenceDetectorME implements SentenceDetector, Probabilistic {
       // skip over the leading parts of non-token final delimiters
       int fws = getFirstWS(s,cint + 1);
       if (i + 1 < end && enders.get(i + 1) < fws) {
-        // Do not skip if the character right after the delimiter is uppercase,
-        // as this likely indicates the start of a new sentence (e.g., "Gedanken.Bek.")
-        // rather than a multi-period abbreviation (e.g., "z.B.").
+        // Do not skip when the next character is an uppercase or caseless
+        // letter, as in "Gedanken.Bek." or "です。大阪", or closing punctuation,
+        // as in "「京都です。」大阪です。". Lowercase letters and other
+        // non-letters keep the old multi-delimiter skip behavior.
         int nextCharIdx = cint + 1;
-        if (nextCharIdx >= s.length() || !Character.isUpperCase(s.charAt(nextCharIdx))) {
+        if (nextCharIdx >= s.length()) {
+          continue;
+        }
+        int nextCp = Character.codePointAt(s, nextCharIdx);
+        boolean keepCandidate = Character.isLetter(nextCp) && !Character.isLowerCase(nextCp);
+        if (!keepCandidate && !isClosingPunctuation(nextCp)) {
           continue;
         }
       }
@@ -252,7 +275,12 @@ public class SentenceDetectorME implements SentenceDetector, Probabilistic {
       if (bestOutcome.equals(SPLIT) && isAcceptableBreak(s, index, cint)) {
         if (index != cint) {
           if (useTokenEnd) {
-            positions.add(getFirstNonWS(s, getFirstWS(s,cint + 1)));
+            int fwsAfter = getFirstWS(s, cint + 1);
+            if (fwsAfter < s.length()) {
+              positions.add(getFirstNonWS(s, fwsAfter));
+            } else {
+              positions.add(getClosingPunctuationEnd(s, cint + 1));
+            }
           }
           else {
             positions.add(getFirstNonWS(s, cint + 1));
