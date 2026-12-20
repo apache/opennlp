@@ -99,3 +99,6 @@
 
 # ATR email templates, sent as the body of the vote and announce emails (no license header)
 dev-tools/atr/*-template.txt
+
+# Written by maven-shade-plugin into opennlp-core-shaded
+**/dependency-reduced-pom.xml

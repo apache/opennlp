@@ -249,6 +249,53 @@ under the License.
         </para>
     </section>
 
+    <section xml:id="tools.project.structure.shaded">
+        <title>Shaded Core Module (Java Module Path)</title>
+        <para>
+            The individual OpenNLP jars share packages, so they cannot be used together on the Java
+            module path. The <code>opennlp-core-shaded</code> artifact contains
+            <code>opennlp-api</code>, <code>opennlp-runtime</code>, the <code>opennlp-ml-*</code>
+            modules and <code>opennlp-formats</code> in a single jar. It has no module descriptor and
+            loads as the automatic module <code>org.apache.opennlp.core.shaded</code>.
+        </para>
+
+        <programlisting language="xml">
+<![CDATA[<dependency>
+    <groupId>org.apache.opennlp</groupId>
+    <artifactId>opennlp-core-shaded</artifactId>
+    <version>CURRENT_OPENNLP_VERSION</version>
+</dependency>]]>
+        </programlisting>
+
+        <para>
+            A module that uses it also has to require the modules of its dependencies, because an
+            automatic module does not declare any:
+        </para>
+
+        <programlisting language="java">
+<![CDATA[module com.example.app {
+  requires org.apache.opennlp.core.shaded;
+  requires org.apache.commons.xml.secure;
+  requires org.slf4j;
+}]]>
+        </programlisting>
+
+        <para>
+            Do not combine this artifact with other OpenNLP artifacts. They contain or depend on the
+            individual jars, which hold the same classes. The classpath model discovery of
+            <code>opennlp-model-resolver</code> is not included.
+        </para>
+        <para>
+            <code>DocumentCategorizerSVM</code> additionally needs
+            <code>de.hs-heilbronn.mi:zlibsvm-core</code>, which is an optional dependency of this
+            artifact. The zlibsvm jars share packages as well, so this class can only be used on the
+            class path.
+        </para>
+        <para>
+            In the binary distribution, the jar is located in the <code>shaded</code> directory.
+        </para>
+    </section>
+
     <section xml:id="tools.project.structure.extensions">
         <title>Extension Modules</title>
         <para>

@@ -6,6 +6,7 @@ target
 .settings
 nbactions.xml
 nb-configuration.xml
+dependency-reduced-pom.xml
 *.DS_Store
 .checkstyle
 *.onnx
