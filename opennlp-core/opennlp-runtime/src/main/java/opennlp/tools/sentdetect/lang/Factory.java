@@ -35,12 +35,7 @@ public class Factory {
 
   public static final char[] thEosCharacters = new char[] { ' ','\n' };
 
-  /**
-   * Japanese: the ideographic full stop (U+3002), the full-width exclamation (U+FF01) and
-   * question (U+FF1F) marks, the half-width {@code !} and {@code ?}, and the closing corner
-   * bracket (U+300D). The ideographic full stop alone leaves a trainer without
-   * "not a sentence end" events; the closing bracket provides them.
-   */
+  /** Japanese: U+3002, U+FF01 and U+FF1F, then {@code ! ?} and the closing corner bracket (U+300D) */
   public static final char[] jpnEosCharacters = new char[] { '\u3002', '\uFF01',
       '\uFF1F', '!', '?', '\u300D' };
 
