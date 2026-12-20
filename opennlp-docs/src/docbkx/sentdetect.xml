@@ -52,6 +52,9 @@ Rudolph Agnew, 55 years old and former chairman of Consolidated Gold Fields PLC,
 		but it is also possible to perform tokenization first and let the Sentence Detector process the already tokenized text.
 		The OpenNLP Sentence Detector cannot identify sentence boundaries based on the contents of the sentence. A prominent example is the first sentence in an article where the title is mistakenly identified to be the first part of the first sentence.
 		Most components in OpenNLP expect input which is segmented into sentences.
+		Scripts that do not separate sentences by whitespace, such as Japanese, are supported once their end of sentence
+		characters, for example 。, are configured: an end of sentence character that is directly followed by a word
+		of such a script, optionally after a closing quote or bracket, is offered to the model as a sentence boundary.
 		</para>
 		
 		<section xml:id="tools.sentdetect.detection.cmdline">
