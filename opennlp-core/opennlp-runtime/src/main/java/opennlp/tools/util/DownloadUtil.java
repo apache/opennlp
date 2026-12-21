@@ -337,24 +337,10 @@ public class DownloadUtil {
 
   private static InputStream openDownloadStream(URL url) throws IOException {
     final URLConnection connection = url.openConnection();
-    connection.setConnectTimeout(positiveTimeout(CONNECT_TIMEOUT_PROPERTY, DEFAULT_CONNECT_TIMEOUT_MS));
-    connection.setReadTimeout(positiveTimeout(READ_TIMEOUT_PROPERTY, DEFAULT_READ_TIMEOUT_MS));
+    connection.setConnectTimeout(
+        ResourceLimits.initLimit(CONNECT_TIMEOUT_PROPERTY, DEFAULT_CONNECT_TIMEOUT_MS));
+    connection.setReadTimeout(ResourceLimits.initLimit(READ_TIMEOUT_PROPERTY, DEFAULT_READ_TIMEOUT_MS));
     return connection.getInputStream();
-  }
-
-  private static int positiveTimeout(String property, int fallback) {
-    final String configured = System.getProperty(property);
-    if (configured != null) {
-      try {
-        final int value = Integer.parseInt(configured.trim());
-        if (value > 0) {
-          return value;
-        }
-      } catch (NumberFormatException ignored) {
-        // Use the default for invalid or out-of-range values.
-      }
-    }
-    return fallback;
   }
 
   private static SocketTimeoutException downloadTimeout(String resource, URL url,

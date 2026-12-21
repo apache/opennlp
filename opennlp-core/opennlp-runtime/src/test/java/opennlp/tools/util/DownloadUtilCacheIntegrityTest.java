@@ -20,7 +20,10 @@ package opennlp.tools.util;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.SocketTimeoutException;
+import java.net.URI;
 import java.net.URL;
+import java.net.URLConnection;
+import java.net.URLStreamHandler;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -47,8 +50,12 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import opennlp.tools.chunker.ChunkerModel;
+import opennlp.tools.models.ModelType;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -67,6 +74,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class DownloadUtilCacheIntegrityTest {
 
+  private static final String CONNECT_TIMEOUT_PROPERTY = "OPENNLP_DOWNLOAD_CONNECT_TIMEOUT_MS";
+  private static final String READ_TIMEOUT_PROPERTY = "OPENNLP_DOWNLOAD_READ_TIMEOUT_MS";
   private static final String DOWNLOAD_HOME_PROPERTY = "OPENNLP_DOWNLOAD_HOME";
 
   private static final String MODEL_FILENAME = "opennlp-test-chunker.bin";
@@ -234,9 +243,98 @@ public class DownloadUtilCacheIntegrityTest {
     assertDownloadTimeoutAndRetry(true);
   }
 
+  @Test
+  @Timeout(value = 15, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+  void testIndexReadTimeoutUsesLocalCopy() throws Exception {
+    final String modelName = "opennlp-en-ud-ewt-sentence-1.3-2.5.4.bin";
+    final Path localIndex = tempDir.resolve("index.html");
+    final String cachedPage = "<a href='" + modelName + "'>Cached model</a>";
+    Files.writeString(localIndex, cachedPage, StandardCharsets.UTF_8);
+
+    final String previousTimeout = System.getProperty(READ_TIMEOUT_PROPERTY);
+    final CountDownLatch releaseBody = new CountDownLatch(1);
+    // Resources close in reverse order, so the stalled handler is released before the
+    // server closes.
+    try (ResourceInstallerHttpTest.StubServer server =
+        new ResourceInstallerHttpTest.StubServer();
+        AutoCloseable release = releaseBody::countDown) {
+      final String remoteName = "opennlp-de-ud-gsd-sentence-1.3-2.5.4.bin";
+      final byte[] remotePage = ("<a href='" + remoteName + "'>Remote model</a>\nx")
+          .getBytes(StandardCharsets.UTF_8);
+      server.route("/models/", out -> {
+        ResourceInstallerHttpTest.StubServer.head(out, "200 OK",
+            "Content-Length: " + remotePage.length, "");
+        out.write(remotePage, 0, remotePage.length - 1);
+        out.flush();
+        try {
+          releaseBody.await(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+        }
+        out.write(remotePage[remotePage.length - 1]);
+      });
+
+      System.setProperty(READ_TIMEOUT_PROPERTY, "1500");
+      final URL indexUrl = server.uri("/models/").toURL();
+      final var models = new DownloadUtil.DownloadParser(indexUrl, localIndex).getAvailableModels();
+
+      assertEquals(1, models.size());
+      assertTrue(models.containsKey("en"), "Expected the cached index, not the incomplete remote index");
+      assertEquals(server.uri("/models/" + modelName).toString(),
+          models.get("en").get(ModelType.SENTENCE_DETECTOR).toExternalForm());
+      assertEquals(cachedPage, Files.readString(localIndex, StandardCharsets.UTF_8));
+    } finally {
+      restoreProperty(READ_TIMEOUT_PROPERTY, previousTimeout);
+    }
+  }
+
+  @ParameterizedTest
+  @NullAndEmptySource
+  @ValueSource(strings = {"  ", "not-a-number", "1.5", "0", "-1", "2147483648"})
+  void testInvalidTimeoutPropertiesUseDefaults(String value) throws Exception {
+    final String previousConnect = System.getProperty(CONNECT_TIMEOUT_PROPERTY);
+    final String previousRead = System.getProperty(READ_TIMEOUT_PROPERTY);
+    final AtomicBoolean opened = new AtomicBoolean();
+    try {
+      restoreProperty(CONNECT_TIMEOUT_PROPERTY, value);
+      restoreProperty(READ_TIMEOUT_PROPERTY, value);
+      final URL indexUrl = URL.of(URI.create("http://localhost/models/"), new URLStreamHandler() {
+        @Override
+        protected URLConnection openConnection(URL url) {
+          return new URLConnection(url) {
+            @Override
+            public void connect() {
+              connected = true;
+            }
+
+            @Override
+            public InputStream getInputStream() {
+              opened.set(true);
+              assertEquals(30_000, getConnectTimeout());
+              assertEquals(60_000, getReadTimeout());
+              return InputStream.nullInputStream();
+            }
+          };
+        }
+      });
+      assertTrue(new DownloadUtil.DownloadParser(indexUrl, null).getAvailableModels().isEmpty());
+      assertTrue(opened.get(), "The index must have been opened with the default timeouts");
+    } finally {
+      restoreProperty(CONNECT_TIMEOUT_PROPERTY, previousConnect);
+      restoreProperty(READ_TIMEOUT_PROPERTY, previousRead);
+    }
+  }
+
+  private static void restoreProperty(String name, String value) {
+    if (value == null) {
+      System.clearProperty(name);
+    } else {
+      System.setProperty(name, value);
+    }
+  }
+
   private void assertDownloadTimeoutAndRetry(boolean stallChecksum) throws Exception {
-    final String timeoutProperty = "OPENNLP_DOWNLOAD_READ_TIMEOUT_MS";
-    final String previousTimeout = System.getProperty(timeoutProperty);
+    final String previousTimeout = System.getProperty(READ_TIMEOUT_PROPERTY);
     final byte[] model = Files.readAllBytes(remoteModel);
     final byte[] checksum = Files.readAllBytes(remoteChecksum);
     final String modelPath = "/" + MODEL_FILENAME;
@@ -268,7 +366,7 @@ public class DownloadUtilCacheIntegrityTest {
         out.write(stalledBody, 1, stalledBody.length - 1);
       });
 
-      System.setProperty(timeoutProperty, " 1500 ");
+      System.setProperty(READ_TIMEOUT_PROPERTY, " 1500 ");
       final URL httpModel = server.uri(modelPath).toURL();
       final SocketTimeoutException failure = assertThrows(SocketTimeoutException.class,
           () -> DownloadUtil.downloadModel(httpModel, ChunkerModel.class));
@@ -284,11 +382,7 @@ public class DownloadUtilCacheIntegrityTest {
       assertEquals(sha512(remoteModel), sha512(downloadHome.resolve(MODEL_FILENAME)));
     } finally {
       releaseBody.countDown();
-      if (previousTimeout == null) {
-        System.clearProperty(timeoutProperty);
-      } else {
-        System.setProperty(timeoutProperty, previousTimeout);
-      }
+      restoreProperty(READ_TIMEOUT_PROPERTY, previousTimeout);
     }
   }
 
