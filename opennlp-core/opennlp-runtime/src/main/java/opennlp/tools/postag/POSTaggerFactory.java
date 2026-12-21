@@ -457,4 +457,3 @@ public class POSTaggerFactory extends BaseToolFactory {
     return this.posDictionary;
   }
 }
-
