@@ -138,6 +138,23 @@ public class SentenceDetectorMEUnspacedScriptTest {
         new String[] {"京都です。", "大阪です"}, new Span(0, 5), new Span(5, 9));
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void newlineLaterInTheTextStaysASentenceSeparator(boolean useTokenEnd) {
+    assertSpans(detector(useTokenEnd), "京都です。大阪です。\n奈良です。",
+        new String[] {"京都です。", "大阪です。", "奈良です。"},
+        new Span(0, 5), new Span(5, 10), new Span(11, 16));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ص.ب.", "ת.ד.", "ड.स."})
+  void abbreviationsOfOtherScriptsWithoutLetterCaseAreNotSplit(String abbreviation) {
+    assertSpans(detector(true), abbreviation, new String[] {abbreviation},
+        new Span(0, abbreviation.length()));
+    assertSpans(detector(false), abbreviation, new String[] {abbreviation},
+        new Span(0, abbreviation.length()));
+  }
+
   @Test
   void quotesStayWithTheirSentenceWhenTheTokenEndIsUsed() {
     SentenceDetectorME sd = detector(true);

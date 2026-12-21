@@ -221,16 +221,16 @@ public class SentenceDetectorME implements SentenceDetector, Probabilistic {
   /**
    * Determines where the sentence after an accepted boundary starts. With {@code useTokenEnd}
    * the boundary moves to the end of the token that holds the delimiter, so that trailing
-   * quotes and brackets stay with their sentence. A word of a script without letter case
-   * that directly follows the delimiter, possibly after closing punctuation, starts the next
-   * sentence there; such scripts do not separate sentences by whitespace, so the end of the
-   * whitespace delimited token would swallow the following sentences.
+   * quotes and brackets stay with their sentence. A Han, Hiragana or Katakana word that
+   * directly follows the delimiter, possibly after closing punctuation, starts the next
+   * sentence there; Japanese and Chinese do not separate sentences by whitespace, so the end
+   * of the whitespace delimited token would swallow the following sentences.
    */
   private int getSentenceStart(CharSequence s, int delimiterIndex) {
     final int afterDelimiter = delimiterIndex + 1;
     if (useTokenEnd) {
       final int afterClosing = skipPunctuation(s, afterDelimiter, false);
-      if (startsCaselessWord(s, afterClosing)) {
+      if (startsUnspacedScriptWord(s, afterClosing)) {
         return afterClosing;
       }
       return getFirstNonWS(s, getFirstWS(s, afterDelimiter));
@@ -239,17 +239,19 @@ public class SentenceDetectorME implements SentenceDetector, Probabilistic {
   }
 
   /**
-   * @return {@code true} if the text at {@code pos}, after any quotes or brackets, is a letter
-   *     without case, such as a Han, Hiragana, Katakana or Hangul character.
+   * @return {@code true} if the text at {@code pos}, after any quotes or brackets, starts with
+   *     a Han, Hiragana or Katakana character. Other scripts without letter case, such as
+   *     Arabic, Hebrew, Devanagari or Thai, separate words by whitespace and do not qualify.
    */
-  private static boolean startsCaselessWord(CharSequence s, int pos) {
+  private static boolean startsUnspacedScriptWord(CharSequence s, int pos) {
     final int start = skipPunctuation(s, pos, true);
     if (start >= s.length()) {
       return false;
     }
-    final int cp = Character.codePointAt(s, start);
-    return Character.isLetter(cp) && !Character.isUpperCase(cp)
-        && !Character.isLowerCase(cp) && !Character.isTitleCase(cp);
+    return switch (Character.UnicodeScript.of(Character.codePointAt(s, start))) {
+      case HAN, HIRAGANA, KATAKANA -> true;
+      default -> false;
+    };
   }
 
   /**
@@ -293,12 +295,12 @@ public class SentenceDetectorME implements SentenceDetector, Probabilistic {
       int fws = getFirstWS(s,cint + 1);
       if (i + 1 < end && enders.get(i + 1) < fws) {
         // Do not skip if the character right after the delimiter is uppercase, or starts a
-        // word of a script without letter case, as this likely indicates the start of a new
+        // Han, Hiragana or Katakana word, as this likely indicates the start of a new
         // sentence (e.g., "Gedanken.Bek.") rather than a multi-period abbreviation
         // (e.g., "z.B.").
         int nextCharIdx = cint + 1;
         if ((nextCharIdx >= s.length() || !Character.isUpperCase(s.charAt(nextCharIdx)))
-            && !startsCaselessWord(s, nextCharIdx)) {
+            && !startsUnspacedScriptWord(s, nextCharIdx)) {
           continue;
         }
       }
