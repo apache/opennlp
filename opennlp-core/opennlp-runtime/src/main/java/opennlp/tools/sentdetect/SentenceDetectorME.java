@@ -221,10 +221,10 @@ public class SentenceDetectorME implements SentenceDetector, Probabilistic {
   /**
    * Determines where the sentence after an accepted boundary starts. With {@code useTokenEnd}
    * the boundary moves to the end of the token that holds the delimiter, so that trailing
-   * quotes and brackets stay with their sentence. A Han, Hiragana or Katakana word that
-   * directly follows the delimiter, possibly after closing punctuation, starts the next
-   * sentence there; Japanese and Chinese do not separate sentences by whitespace, so the end
-   * of the whitespace delimited token would swallow the following sentences.
+   * quotes and brackets stay with their sentence. If a Han, Hiragana or Katakana word
+   * directly follows the delimiter, possibly after closing punctuation, the next sentence
+   * starts there instead. Without {@code useTokenEnd}, the next sentence starts at the first
+   * non-whitespace character after the delimiter.
    */
   private int getSentenceStart(CharSequence s, int delimiterIndex) {
     final int afterDelimiter = delimiterIndex + 1;
@@ -243,7 +243,7 @@ public class SentenceDetectorME implements SentenceDetector, Probabilistic {
    *     a Han, Hiragana or Katakana character. Other scripts without letter case, such as
    *     Arabic, Hebrew, Devanagari or Thai, separate words by whitespace and do not qualify.
    */
-  private static boolean startsUnspacedScriptWord(CharSequence s, int pos) {
+  private boolean startsUnspacedScriptWord(CharSequence s, int pos) {
     final int start = skipPunctuation(s, pos, true);
     if (start >= s.length()) {
       return false;
@@ -260,7 +260,7 @@ public class SentenceDetectorME implements SentenceDetector, Probabilistic {
    *
    * @return The index of the first character that is not skipped.
    */
-  private static int skipPunctuation(CharSequence s, int pos, boolean includeOpening) {
+  private int skipPunctuation(CharSequence s, int pos, boolean includeOpening) {
     while (pos < s.length()) {
       final int cp = Character.codePointAt(s, pos);
       final int type = Character.getType(cp);
