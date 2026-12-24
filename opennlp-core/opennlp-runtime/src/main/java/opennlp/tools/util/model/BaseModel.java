@@ -44,6 +44,7 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 import opennlp.tools.util.BaseToolFactory;
+import opennlp.tools.util.InputStreamFactory;
 import opennlp.tools.util.InvalidFormatException;
 import opennlp.tools.util.LanguageCodeValidator;
 import opennlp.tools.util.ParamChecks;
@@ -196,9 +197,7 @@ public abstract class BaseModel implements ArtifactProvider, Serializable {
 
     ParamChecks.requireNonNullArg(modelFile, "modelFile");
 
-    try (InputStream in = new BufferedInputStream(new FileInputStream(modelFile))) {
-      loadModel(in);
-    }
+    loadModel(() -> new FileInputStream(modelFile));
   }
 
   /**
@@ -216,9 +215,7 @@ public abstract class BaseModel implements ArtifactProvider, Serializable {
 
     ParamChecks.requireNonNullArg(modelPath, "modelPath");
 
-    try (InputStream in = Files.newInputStream(modelPath)) {
-      loadModel(in);
-    }
+    loadModel(() -> Files.newInputStream(modelPath));
   }
 
   /**
@@ -236,61 +233,62 @@ public abstract class BaseModel implements ArtifactProvider, Serializable {
 
     ParamChecks.requireNonNullArg(modelURL, "modelURL");
 
-    try (InputStream in = new BufferedInputStream(modelURL.openStream())) {
-      loadModel(in);
-    }
+    loadModel(modelURL::openStream);
   }
 
   private void loadModel(InputStream in) throws IOException {
-
     ParamChecks.requireNonNullArg(in, "in");
 
+    // A caller-supplied stream cannot be reopened if artifacts precede the manifest.
+    try (InputStream stream = in.markSupported() ? in : new BufferedInputStream(in)) {
+      stream.mark(Integer.MAX_VALUE);
+      loadModel(new UncloseableInputStream(stream), () -> {
+        stream.reset();
+        stream.mark(0);
+        return stream;
+      });
+    }
+  }
+
+  private void loadModel(InputStreamFactory source) throws IOException {
+    InputStreamFactory buffered = () -> new BufferedInputStream(source.createInputStream());
+    loadModel(buffered.createInputStream(), buffered);
+  }
+
+  private void loadModel(InputStream in, InputStreamFactory reopen) throws IOException {
     createBaseArtifactSerializers(artifactSerializers);
 
-    if (!in.markSupported()) {
-      in = new BufferedInputStream(in);
-    }
-
-    // TODO: Discuss this solution, the buffering should
-    int MODEL_BUFFER_SIZE_LIMIT = Integer.MAX_VALUE;
-    in.mark(MODEL_BUFFER_SIZE_LIMIT);
-
-    try (final ZipInputStream zip = new BoundedZipInputStream(in)) {
-
-      // The model package can contain artifacts which are serialized with 3rd party
-      // serializers which are configured in the manifest file. To be able to load
-      // the model the manifest must be read first, and afterwards all the artifacts
-      // can be de-serialized.
-
-      // The ordering of artifacts in a zip package is not guaranteed. The stream is first
-      // read until the manifest appears, reset, and read again to load all artifacts.
-
-      boolean isSearchingForManifest = true;
-
-      ZipEntry entry;
-      while ((entry = zip.getNextEntry()) != null && isSearchingForManifest) {
-
-        if ("manifest.properties".equals(entry.getName())) {
-          // TODO: Probably better to use the serializer here directly!
-          ArtifactSerializer<?> factory = artifactSerializers.get("properties");
-          artifactMap.put(entry.getName(), factory.create(zip));
-          isSearchingForManifest = false;
-        }
-
-        zip.closeEntry();
+    try (ZipInputStream zip = new BoundedZipInputStream(in)) {
+      ZipEntry entry = zip.getNextEntry();
+      boolean manifestFirst = true;
+      while (entry != null && !MANIFEST_ENTRY.equals(entry.getName())) {
+        manifestFirst = false;
+        entry = zip.getNextEntry();
+      }
+      if (entry == null) {
+        throw new InvalidFormatException("Missing the " + MANIFEST_ENTRY + "!");
       }
 
-      initializeFactory();
+      if (manifestFirst) {
+        // Stop retaining bytes for reset before reading the model payload.
+        in.mark(0);
+      }
 
+      // The manifest configures the serializers for all other entries.
+      artifactMap.put(MANIFEST_ENTRY, artifactSerializers.get("properties").create(zip));
+      zip.closeEntry();
+      initializeFactory();
       loadArtifactSerializers();
 
-      // The Input Stream should always be reset-able because if markSupport returns
-      // false it is wrapped before hand into an Buffered InputStream
-      in.reset();
+      if (manifestFirst) {
+        finishLoadingArtifacts(zip);
+        return;
+      }
+    }
 
-      finishLoadingArtifacts(in);
-
-      checkArtifactMap();
+    // Older models can contain artifacts before the manifest.
+    try (ZipInputStream zip = new BoundedZipInputStream(reopen.createInputStream())) {
+      finishLoadingArtifacts(zip);
     }
   }
 
@@ -333,44 +331,37 @@ public abstract class BaseModel implements ArtifactProvider, Serializable {
   /**
    * Finishes loading the artifacts now that it knows all serializers.
    */
-  private void finishLoadingArtifacts(InputStream in)
-      throws IOException {
+  private void finishLoadingArtifacts(ZipInputStream zip) throws IOException {
+    Map<String, Object> artifactMap = new HashMap<>();
 
-    try (final ZipInputStream zip = new BoundedZipInputStream(in)) {
-      Map<String, Object> artifactMap = new HashMap<>();
+    ZipEntry entry;
+    while ((entry = zip.getNextEntry()) != null) {
+      String entryName = entry.getName();
+      String extension = getEntryExtension(entryName);
 
-      ZipEntry entry;
-      while ((entry = zip.getNextEntry()) != null ) {
+      ArtifactSerializer<?> factory = artifactSerializers.get(extension);
 
-        // Note: The manifest.properties file will be read here again,
-        // there should be no need to prevent that.
+      String artifactSerializerClazzName =
+              getManifestProperty(SERIALIZER_CLASS_NAME_PREFIX + entryName);
 
-        String entryName = entry.getName();
-        String extension = getEntryExtension(entryName);
-
-        ArtifactSerializer<?> factory = artifactSerializers.get(extension);
-
-        String artifactSerializerClazzName =
-                getManifestProperty(SERIALIZER_CLASS_NAME_PREFIX + entryName);
-
-        if (artifactSerializerClazzName != null) {
-          factory = ExtensionLoader.instantiateExtension(
-                  ArtifactSerializer.class, artifactSerializerClazzName);
-        }
-
-        if (factory != null) {
-          artifactMap.put(entryName, factory.create(zip));
-        } else {
-          throw new InvalidFormatException("Unknown artifact format: " + extension);
-        }
-
-        zip.closeEntry();
+      if (artifactSerializerClazzName != null) {
+        factory = ExtensionLoader.instantiateExtension(
+                ArtifactSerializer.class, artifactSerializerClazzName);
       }
 
-      this.artifactMap.putAll(artifactMap);
+      if (factory != null) {
+        artifactMap.put(entryName, factory.create(zip));
+      } else {
+        throw new InvalidFormatException("Unknown artifact format: " + extension);
+      }
 
-      finishedLoadingArtifacts = true;
+      zip.closeEntry();
     }
+
+    this.artifactMap.putAll(artifactMap);
+
+    finishedLoadingArtifacts = true;
+    checkArtifactMap();
   }
 
   /**
@@ -539,7 +530,7 @@ public abstract class BaseModel implements ArtifactProvider, Serializable {
    * <p>
    *
    * @throws IllegalArgumentException Thrown if the artifacts are not valid.
-   * @throws IllegalStateException Thrown if {@link  BaseModel#finishLoadingArtifacts(InputStream)} was
+   * @throws IllegalStateException Thrown if {@link  BaseModel#finishLoadingArtifacts(ZipInputStream)} was
    *                               not called by a subclass.
    */
   protected void checkArtifactMap() {
