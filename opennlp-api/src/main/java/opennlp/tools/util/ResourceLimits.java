@@ -102,7 +102,8 @@ public final class ResourceLimits {
    * @return The configured limit, or {@code defaultValue}.
    * @throws IllegalArgumentException Thrown if {@code property} is {@code null}.
    */
-  static int initLimit(String property, int defaultValue) {
+  @Internal
+  public static int initLimit(String property, int defaultValue) {
     ParamChecks.requireNonNullArg(property, "property");
     final String prop = System.getProperty(property, "").trim();
     if (!prop.isEmpty()) {

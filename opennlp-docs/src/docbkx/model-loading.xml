@@ -289,6 +289,22 @@ for(ClassPathModelEntry entry : models) {
     </para>
   </section>
 
+  <section xml:id="tools.model.download-timeouts">
+    <title>Downloading pretrained models</title>
+    <para>
+      <code>DownloadUtil</code> uses a 30-second connect timeout and a 60-second read timeout
+      for model files, their checksums, and the model index. Override these defaults with the
+      JVM system properties <code>OPENNLP_DOWNLOAD_CONNECT_TIMEOUT_MS</code> and
+      <code>OPENNLP_DOWNLOAD_READ_TIMEOUT_MS</code>, respectively. Use positive decimal integers
+      in milliseconds; missing or invalid values leave the defaults in effect.
+    </para>
+    <para>
+      The read timeout limits how long a read can wait for data. It is not an overall
+      download deadline. If the model index times out, OpenNLP can still use a cached index
+      when one is available.
+    </para>
+  </section>
+
   <section xml:id="tools.model.resource-installer">
     <title>Installing third-party resources</title>
     <para>
