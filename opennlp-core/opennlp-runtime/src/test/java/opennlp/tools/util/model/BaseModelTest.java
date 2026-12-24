@@ -24,6 +24,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InvalidClassException;
 import java.io.ObjectOutputStream;
+import java.net.URI;
+import java.net.URL;
+import java.net.URLConnection;
+import java.net.URLStreamHandler;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -170,6 +174,14 @@ public class BaseModelTest {
   }
 
   @Test
+  void testManifestFirstOpensUrlOnce(@TempDir Path directory) throws IOException {
+    Path file = directory.resolve("chunker.bin");
+    model.serialize(file);
+
+    Assertions.assertEquals(model.getLanguage(), loadFromUrl(file, 1).getLanguage());
+  }
+
+  @Test
   void testArtifactsBeforeManifest(@TempDir Path directory) throws IOException {
     ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     model.serialize(bytes);
@@ -187,10 +199,26 @@ public class BaseModelTest {
     }
 
     Assertions.assertArrayEquals(payload, new ChunkerModel(file).getArtifact("extra.txt"));
-    Assertions.assertArrayEquals(payload, new ChunkerModel(file.toUri().toURL()).getArtifact("extra.txt"));
+    Assertions.assertArrayEquals(payload, loadFromUrl(file, 2).getArtifact("extra.txt"));
     try (InputStream in = Files.newInputStream(file)) {
       Assertions.assertArrayEquals(payload, new ChunkerModel(in).getArtifact("extra.txt"));
     }
+  }
+
+  private static ChunkerModel loadFromUrl(Path file, int expectedOpens) throws IOException {
+    var handler = new URLStreamHandler() {
+      int opens;
+
+      @Override
+      protected URLConnection openConnection(URL url) throws IOException {
+        opens++;
+        return file.toUri().toURL().openConnection();
+      }
+    };
+
+    ChunkerModel loaded = new ChunkerModel(URL.of(URI.create("test:/chunker.bin"), handler));
+    Assertions.assertEquals(expectedOpens, handler.opens);
+    return loaded;
   }
 
   @ParameterizedTest
