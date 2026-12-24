@@ -17,6 +17,7 @@
 
 package opennlp.tools.util.model;
 
+import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -24,6 +25,8 @@ import java.io.InputStream;
 import java.io.InvalidClassException;
 import java.io.ObjectOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.ZipEntry;
@@ -33,6 +36,7 @@ import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -49,8 +53,7 @@ import opennlp.tools.util.PlainTextByLineStream;
 import opennlp.tools.util.TrainingParameters;
 
 /**
- * Tests {@link BaseModel#deserialize(Class, java.io.InputStream)} and the
- * {@link java.io.ObjectInputFilter} it installs.
+ * Tests model loading and deserialization in {@link BaseModel}.
  */
 public class BaseModelTest {
 
@@ -125,6 +128,69 @@ public class BaseModelTest {
     }
     Assertions.assertTrue(entries.size() > 1, entries.toString());
     Assertions.assertEquals("manifest.properties", entries.get(0), entries.toString());
+  }
+
+  @Test
+  void testManifestFirstDoesNotRewind() throws IOException {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    model.serialize(bytes);
+    InputStream in = new ByteArrayInputStream(bytes.toByteArray()) {
+      @Override
+      public void reset() {
+        Assertions.fail("A model with its manifest first should load in one pass");
+      }
+    };
+
+    Assertions.assertEquals(model.getLanguage(), new ChunkerModel(in).getLanguage());
+  }
+
+  @Test
+  void testManifestFirstDoesNotGrowInputBuffer() throws IOException {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    model.serialize(bytes);
+    int bufferSize = 512;
+    Assertions.assertTrue(bytes.size() > bufferSize, "Model must require multiple buffer fills");
+
+    try (var in = new BufferedInputStream(new ByteArrayInputStream(bytes.toByteArray()), bufferSize) {
+      int capacity() {
+        return buf.length;
+      }
+    }) {
+      // Keep the buffer accessible after the model closes its input.
+      new ChunkerModel(new UncloseableInputStream(in));
+      Assertions.assertEquals(bufferSize, in.capacity());
+    }
+  }
+
+  @Test
+  void testMissingManifest() {
+    InvalidFormatException error = Assertions.assertThrows(InvalidFormatException.class,
+        () -> new ChunkerModel(InputStream.nullInputStream()));
+    Assertions.assertEquals("Missing the manifest.properties!", error.getMessage());
+  }
+
+  @Test
+  void testArtifactsBeforeManifest(@TempDir Path directory) throws IOException {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    model.serialize(bytes);
+    Path file = directory.resolve("chunker.bin");
+    byte[] payload = "before manifest".getBytes(StandardCharsets.UTF_8);
+    try (ZipInputStream original = new ZipInputStream(new ByteArrayInputStream(bytes.toByteArray()));
+         ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(file))) {
+      out.putNextEntry(new ZipEntry("extra.txt"));
+      out.write(payload);
+      ZipEntry entry;
+      while ((entry = original.getNextEntry()) != null) {
+        out.putNextEntry(new ZipEntry(entry.getName()));
+        original.transferTo(out);
+      }
+    }
+
+    Assertions.assertArrayEquals(payload, new ChunkerModel(file).getArtifact("extra.txt"));
+    Assertions.assertArrayEquals(payload, new ChunkerModel(file.toUri().toURL()).getArtifact("extra.txt"));
+    try (InputStream in = Files.newInputStream(file)) {
+      Assertions.assertArrayEquals(payload, new ChunkerModel(in).getArtifact("extra.txt"));
+    }
   }
 
   @ParameterizedTest
