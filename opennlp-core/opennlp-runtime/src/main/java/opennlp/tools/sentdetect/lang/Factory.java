@@ -35,7 +35,15 @@ public class Factory {
 
   public static final char[] thEosCharacters = new char[] { ' ','\n' };
 
-  public static final char[] jpnEosCharacters = new char[] {'。', '！', '？'};
+  /** Japanese: U+3002, U+FF01 and U+FF1F, then {@code ! ?} and the closing corner bracket (U+300D) */
+  public static final char[] jpnEosCharacters = new char[] { '\u3002', '\uFF01',
+      '\uFF1F', '!', '?', '\u300D' };
+
+  /** Hindi: the danda (U+0964), then {@code ? ! .} */
+  public static final char[] hinEosCharacters = new char[] {'\u0964', '?', '!', '.'};
+
+  /** Urdu: the full stop (U+06D4) and the question mark (U+061F), then {@code ! .} */
+  public static final char[] urdEosCharacters = new char[] {'\u06D4', '\u061F', '!', '.'};
 
   public EndOfSentenceScanner createEndOfSentenceScanner(String languageCode) {
 
@@ -72,8 +80,12 @@ public class Factory {
       return thEosCharacters;
     } else if ("pt".equals(languageCode) || "por".equals(languageCode)) {
       return ptEosCharacters;
-    } else if ("jpn".equals(languageCode)) {
+    } else if ("ja".equals(languageCode) || "jpn".equals(languageCode)) {
       return jpnEosCharacters;
+    } else if ("hi".equals(languageCode) || "hin".equals(languageCode)) {
+      return hinEosCharacters;
+    } else if ("ur".equals(languageCode) || "urd".equals(languageCode)) {
+      return urdEosCharacters;
     }
 
     return defaultEosCharacters;
