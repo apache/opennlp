@@ -23,11 +23,12 @@ import opennlp.tools.models.simple.SimpleClassPathModelFinder;
 import opennlp.tools.util.model.BaseModel;
 
 /**
- * A default implementation of {@link ClassPathModelProvider} which by default relies on
- * {@link SimpleClassPathModelFinder} to scan for models in the current classpath.
+ * A default implementation of {@link ClassPathModelProvider} which by default finds models via their
+ * {@link IndexModelFinder model index} and, for model jars without an index, by scanning the classpath
+ * with a {@link SimpleClassPathModelFinder}.
  * <p>
  * An instance can be shared between threads if its {@link ClassPathModelFinder} is thread-safe,
- * as the finders based on {@link AbstractClassPathModelFinder} are.
+ * as the {@link IndexModelFinder} and the finders based on {@link AbstractClassPathModelFinder} are.
  *
  * @see ClassPathModelFinder
  * @see ClassPathModelLoader
@@ -38,10 +39,10 @@ public class DefaultClassPathModelProvider implements ClassPathModelProvider {
   private final ClassPathModelLoader loader;
 
   /**
-   * Instantiates a {@link DefaultClassPathModelProvider} with a {@link SimpleClassPathModelFinder}
+   * Instantiates a {@link DefaultClassPathModelProvider} with an {@link IndexModelFinder}
    * and uses a default {@link ClassPathModelLoader}.
-   * By default, it scans for the {@link ClassPathModelFinder#OPENNLP_MODEL_JAR_PREFIX} pattern for
-   * available model jars.
+   * Model jars without a model index are found by a {@link SimpleClassPathModelFinder}, which scans
+   * for the {@link ClassPathModelFinder#OPENNLP_MODEL_JAR_PREFIX} pattern.
    *
    * @implNote If you require a different model jar prefix pattern for your environment and or
    *           model file naming strategy, please use
@@ -49,7 +50,7 @@ public class DefaultClassPathModelProvider implements ClassPathModelProvider {
    *           constructor} with two arguments.
    */
   public DefaultClassPathModelProvider() {
-    this(new SimpleClassPathModelFinder(), new ClassPathModelLoader());
+    this(new IndexModelFinder(new SimpleClassPathModelFinder()), new ClassPathModelLoader());
   }
 
   /**
