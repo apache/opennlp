@@ -217,7 +217,9 @@ public class POSTaggerFactory extends BaseToolFactory {
    */
   public TagDictionary createTagDictionary(File dictionary)
       throws IOException {
-    return createTagDictionary(new BufferedInputStream(new FileInputStream(dictionary)));
+    try (InputStream in = new BufferedInputStream(new FileInputStream(dictionary))) {
+      return createTagDictionary(in);
+    }
   }
 
   /**

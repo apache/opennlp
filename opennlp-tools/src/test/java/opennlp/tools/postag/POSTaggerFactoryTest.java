@@ -20,10 +20,14 @@ package opennlp.tools.postag;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import opennlp.tools.formats.ResourceAsStreamFactory;
 import opennlp.tools.postag.DummyPOSTaggerFactory.DummyPOSContextGenerator;
@@ -100,6 +104,30 @@ public class POSTaggerFactoryTest {
     Assertions.assertInstanceOf(POSDictionary.class, factory.getTagDictionary());
     Assertions.assertNotNull(factory.getPOSContextGenerator());
     Assertions.assertInstanceOf(DefaultPOSSequenceValidator.class, factory.getSequenceValidator());
+  }
+
+  @Test
+  void testCreateTagDictionaryFromFileClosesStream(@TempDir Path tempDir) throws IOException {
+    Path dictFile = tempDir.resolve("tagdict.xml");
+    try (InputStream in = POSDictionaryTest.class
+        .getResourceAsStream("TagDictionaryCaseSensitive.xml")) {
+      Files.copy(in, dictFile);
+    }
+
+    InputStream[] opened = new InputStream[1];
+    POSTaggerFactory factory = new POSTaggerFactory() {
+      @Override
+      public TagDictionary createTagDictionary(InputStream in) throws IOException {
+        opened[0] = in;
+        return super.createTagDictionary(in);
+      }
+    };
+
+    TagDictionary dict = factory.createTagDictionary(dictFile.toFile());
+    Assertions.assertInstanceOf(POSDictionary.class, dict);
+    Assertions.assertNotNull(opened[0]);
+    IOException e = Assertions.assertThrows(IOException.class, () -> opened[0].read());
+    Assertions.assertEquals("Stream closed", e.getMessage());
   }
 
   @Test
