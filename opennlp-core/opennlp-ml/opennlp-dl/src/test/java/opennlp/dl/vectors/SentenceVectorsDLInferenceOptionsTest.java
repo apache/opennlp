@@ -124,6 +124,24 @@ class SentenceVectorsDLInferenceOptionsTest {
   }
 
   /**
+   * Checks that a session with a fixed intra-op thread count computes the same vectors as the
+   * default session.
+   */
+  @Test
+  void testFixedIntraOpThreadCountMatchesTheDefaultSession(@TempDir final Path dir)
+      throws Exception {
+    final File model = model(dir, TINY_VECTORS);
+    final File vocab = vocab(dir);
+    final InferenceOptions options = new InferenceOptions();
+    options.setIntraOpNumThreads(1);
+    try (SentenceVectorsDL vectors = new SentenceVectorsDL(model, vocab, true,
+        new SentenceVectorsOptions(Pooling.MEAN, false, SentenceVectorsDL.DEFAULT_MAX_LENGTH,
+            PaddingStrategy.EXACT_LENGTH), options)) {
+      assertArrayEquals(scale(19 / 4f), vectors.embed(HELLO_WORLD), DELTA);
+    }
+  }
+
+  /**
    * {@return the lower case in the options ({@code null} for unset), the argument, and the
    * expected lower casing}
    */

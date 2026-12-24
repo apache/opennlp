@@ -290,7 +290,7 @@ public abstract class AbstractDL implements AutoCloseable {
    * Builds ONNX session options from the given {@link InferenceOptions}, enabling the CUDA
    * execution provider on the configured device when GPU inference is requested.
    *
-   * @param inferenceOptions The inference options to read the GPU configuration from.
+   * @param inferenceOptions The inference options to read the GPU and thread configuration from.
    * @return The configured session options.
    *
    * @throws OrtException Thrown if the CUDA execution provider cannot be added: the ONNX Runtime
@@ -316,15 +316,18 @@ public abstract class AbstractDL implements AutoCloseable {
     }
     final OrtSession.SessionOptions sessionOptions =
         initializeNative(OrtSession.SessionOptions::new);
-    if (inferenceOptions.isGpu()) {
-      try {
+    try {
+      if (inferenceOptions.getIntraOpNumThreads() > 0) {
+        sessionOptions.setIntraOpNumThreads(inferenceOptions.getIntraOpNumThreads());
+      }
+      if (inferenceOptions.isGpu()) {
         // addCUDA needs ONNX Runtime's default logger, which exists once an environment does.
         OrtEnvironment.getEnvironment();
         sessionOptions.addCUDA(inferenceOptions.getGpuDeviceId());
-      } catch (OrtException | RuntimeException e) {
-        sessionOptions.close();
-        throw e;
       }
+    } catch (OrtException | RuntimeException e) {
+      sessionOptions.close();
+      throw e;
     }
     return sessionOptions;
   }

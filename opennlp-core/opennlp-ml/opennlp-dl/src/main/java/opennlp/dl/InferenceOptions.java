@@ -17,12 +17,16 @@
 
 package opennlp.dl;
 
+import opennlp.tools.util.ParamChecks;
+
 public class InferenceOptions {
 
   private boolean includeAttentionMask = true;
   private boolean includeTokenTypeIds = true;
   private boolean gpu;
   private int gpuDeviceId = 0;
+  private int intraOpNumThreads = 0;
+  private int maxConcurrentInferences = 0;
   private int documentSplitSize = 250;
   private int splitOverlapSize = 50;
   private Boolean lowerCase;
@@ -69,6 +73,48 @@ public class InferenceOptions {
 
   public void setGpuDeviceId(int gpuDeviceId) {
     this.gpuDeviceId = gpuDeviceId;
+  }
+
+  /**
+   * {@return the number of threads ONNX Runtime uses within an operator, or {@code 0} for the
+   * ONNX Runtime default}
+   */
+  public int getIntraOpNumThreads() {
+    return intraOpNumThreads;
+  }
+
+  /**
+   * Sets the number of threads ONNX Runtime uses within an operator. By default, ONNX Runtime
+   * uses one thread per physical core.
+   *
+   * @param intraOpNumThreads The number of threads, or {@code 0} for the ONNX Runtime default.
+   *     Must not be negative.
+   * @throws IllegalArgumentException Thrown if {@code intraOpNumThreads} is negative.
+   */
+  public void setIntraOpNumThreads(int intraOpNumThreads) {
+    this.intraOpNumThreads = ParamChecks.requireNonNegative(intraOpNumThreads, "intraOpNumThreads");
+  }
+
+  /**
+   * {@return the number of inferences a {@link opennlp.dl.vectors.SentenceVectorsDL} runs at
+   * once, or {@code 0} for the number of available processors}
+   */
+  public int getMaxConcurrentInferences() {
+    return maxConcurrentInferences;
+  }
+
+  /**
+   * Sets how many inferences a {@link opennlp.dl.vectors.SentenceVectorsDL} runs at once; further
+   * callers wait. Each concurrent inference keeps a direct buffer, so a lower limit uses less
+   * direct memory. Other components ignore this setting.
+   *
+   * @param maxConcurrentInferences The number of inferences, or {@code 0} for the number of
+   *     available processors. Must not be negative.
+   * @throws IllegalArgumentException Thrown if {@code maxConcurrentInferences} is negative.
+   */
+  public void setMaxConcurrentInferences(int maxConcurrentInferences) {
+    this.maxConcurrentInferences =
+        ParamChecks.requireNonNegative(maxConcurrentInferences, "maxConcurrentInferences");
   }
 
   public int getDocumentSplitSize() {
