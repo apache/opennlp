@@ -219,6 +219,64 @@ public class SentenceDetectorME implements SentenceDetector, Probabilistic {
   }
 
   /**
+   * Determines where the sentence after an accepted boundary starts. With {@code useTokenEnd}
+   * the boundary moves to the end of the token that holds the delimiter, so that trailing
+   * quotes and brackets stay with their sentence. If a Han, Hiragana or Katakana word
+   * directly follows the delimiter, possibly after closing punctuation, the next sentence
+   * starts there instead. Without {@code useTokenEnd}, the next sentence starts at the first
+   * non-whitespace character after the delimiter.
+   */
+  private int getSentenceStart(CharSequence s, int delimiterIndex) {
+    final int afterDelimiter = delimiterIndex + 1;
+    if (useTokenEnd) {
+      final int afterClosing = skipPunctuation(s, afterDelimiter, false);
+      if (startsUnspacedScriptWord(s, afterClosing)) {
+        return afterClosing;
+      }
+      return getFirstNonWS(s, getFirstWS(s, afterDelimiter));
+    }
+    return getFirstNonWS(s, afterDelimiter);
+  }
+
+  /**
+   * @return {@code true} if the text at {@code pos}, after any quotes or brackets, starts with
+   *     a Han, Hiragana or Katakana character. Other scripts without letter case, such as
+   *     Arabic, Hebrew, Devanagari or Thai, separate words by whitespace and do not qualify.
+   */
+  private boolean startsUnspacedScriptWord(CharSequence s, int pos) {
+    final int start = skipPunctuation(s, pos, true);
+    if (start >= s.length()) {
+      return false;
+    }
+    return switch (Character.UnicodeScript.of(Character.codePointAt(s, start))) {
+      case HAN, HIRAGANA, KATAKANA -> true;
+      default -> false;
+    };
+  }
+
+  /**
+   * Skips the closing quotes and brackets at {@code pos}, and the opening ones too if
+   * {@code includeOpening} is {@code true}.
+   *
+   * @return The index of the first character that is not skipped.
+   */
+  private int skipPunctuation(CharSequence s, int pos, boolean includeOpening) {
+    while (pos < s.length()) {
+      final int cp = Character.codePointAt(s, pos);
+      final int type = Character.getType(cp);
+      final boolean skip = type == Character.END_PUNCTUATION
+          || type == Character.FINAL_QUOTE_PUNCTUATION
+          || includeOpening && (type == Character.START_PUNCTUATION
+              || type == Character.INITIAL_QUOTE_PUNCTUATION);
+      if (!skip) {
+        break;
+      }
+      pos += Character.charCount(cp);
+    }
+    return pos;
+  }
+
+  /**
    * Detects the position of the first words of sentences in a {@link CharSequence}.
    *
    * @param s The {@link CharSequence} to be processed.
@@ -236,11 +294,13 @@ public class SentenceDetectorME implements SentenceDetector, Probabilistic {
       // skip over the leading parts of non-token final delimiters
       int fws = getFirstWS(s,cint + 1);
       if (i + 1 < end && enders.get(i + 1) < fws) {
-        // Do not skip if the character right after the delimiter is uppercase,
-        // as this likely indicates the start of a new sentence (e.g., "Gedanken.Bek.")
-        // rather than a multi-period abbreviation (e.g., "z.B.").
+        // Do not skip if the character right after the delimiter is uppercase, or starts a
+        // Han, Hiragana or Katakana word, as this likely indicates the start of a new
+        // sentence (e.g., "Gedanken.Bek.") rather than a multi-period abbreviation
+        // (e.g., "z.B.").
         int nextCharIdx = cint + 1;
-        if (nextCharIdx >= s.length() || !Character.isUpperCase(s.charAt(nextCharIdx))) {
+        if ((nextCharIdx >= s.length() || !Character.isUpperCase(s.charAt(nextCharIdx)))
+            && !startsUnspacedScriptWord(s, nextCharIdx)) {
           continue;
         }
       }
@@ -251,12 +311,7 @@ public class SentenceDetectorME implements SentenceDetector, Probabilistic {
 
       if (bestOutcome.equals(SPLIT) && isAcceptableBreak(s, index, cint)) {
         if (index != cint) {
-          if (useTokenEnd) {
-            positions.add(getFirstNonWS(s, getFirstWS(s,cint + 1)));
-          }
-          else {
-            positions.add(getFirstNonWS(s, cint + 1));
-          }
+          positions.add(getSentenceStart(s, cint));
           localProbs.add(probs[model.getIndex(bestOutcome)]);
         }
 
