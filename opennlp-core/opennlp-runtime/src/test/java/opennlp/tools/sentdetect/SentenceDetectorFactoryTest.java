@@ -20,16 +20,20 @@ package opennlp.tools.sentdetect;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import opennlp.tools.dictionary.Dictionary;
+import opennlp.tools.ml.model.MaxentModel;
 import opennlp.tools.sentdetect.DummySentenceDetectorFactory.DummyDictionary;
 import opennlp.tools.sentdetect.DummySentenceDetectorFactory.DummyEOSScanner;
 import opennlp.tools.sentdetect.DummySentenceDetectorFactory.DummySDContextGenerator;
 import opennlp.tools.sentdetect.lang.Factory;
+import opennlp.tools.sentdetect.lang.th.SentenceContextGenerator;
 
 /**
  * Tests for the {@link SentenceDetectorME} class.
@@ -160,6 +164,72 @@ public class SentenceDetectorFactoryTest extends AbstractSentenceDetectorTest {
     Assertions.assertInstanceOf(DummySDContextGenerator.class, factory.getSDContextGenerator());
     Assertions.assertInstanceOf(DummyEOSScanner.class, factory.getEndOfSentenceScanner());
     Assertions.assertArrayEquals(eos, factory.getEOSCharacters());
+  }
+
+  @Test
+  void testLoadedModelWithoutEOSEntryUsesModelLanguage() throws IOException {
+    SentenceModel model = loadModelWithoutEOSEntry("jpn");
+    Assertions.assertNull(model.getManifestProperty("eosCharacters"));
+
+    // Scanner and context generator are requested before getLanguageCode() ran.
+    assertJpnEosCharactersUsed(model.getFactory());
+  }
+
+  @Test
+  void testLoadedModelWithEmptyEOSEntryUsesModelLanguage() throws IOException {
+    SentenceModel model = new SentenceModel("jpn", trainMaxentModel(), Map.of(),
+        new SentenceDetectorFactory("jpn", true, null, new char[0]));
+    SentenceModel loaded = serializeAndReload(model);
+    Assertions.assertEquals("", loaded.getManifestProperty("eosCharacters"));
+
+    assertJpnEosCharactersUsed(loaded.getFactory());
+  }
+
+  @Test
+  void testLoadedModelWithoutEOSEntryKeepsThaiContextGenerator() throws IOException {
+    SentenceModel model = loadModelWithoutEOSEntry("tha");
+    SentenceDetectorFactory factory = model.getFactory();
+
+    Assertions.assertInstanceOf(SentenceContextGenerator.class, factory.getSDContextGenerator());
+    Assertions.assertEquals(List.of(1), factory.getEndOfSentenceScanner().getPositions("a b"));
+  }
+
+  @Test
+  void testLoadedModelWithEOSEntryPrefersManifestCharacters() throws IOException {
+    char[] eos = {'.', '!', '?'};
+    SentenceModel model = new SentenceModel("jpn", trainMaxentModel(), Map.of(),
+        new SentenceDetectorFactory("jpn", true, null, eos));
+    SentenceModel loaded = serializeAndReload(model);
+
+    SentenceDetectorFactory factory = loaded.getFactory();
+    Assertions.assertArrayEquals(eos, factory.getEOSCharacters());
+    Assertions.assertEquals(List.of(3), factory.getEndOfSentenceScanner().getPositions("a。b.c"));
+    Assertions.assertTrue(List.of(factory.getSDContextGenerator().getContext("x。y。z", 3))
+        .contains("x=x。y"));
+  }
+
+  private static void assertJpnEosCharactersUsed(SentenceDetectorFactory factory) {
+    EndOfSentenceScanner scanner = factory.getEndOfSentenceScanner();
+    Assertions.assertEquals(List.of(1), scanner.getPositions("a。b.c"));
+
+    SDContextGenerator contextGenerator = factory.getSDContextGenerator();
+    Assertions.assertTrue(List.of(contextGenerator.getContext("x。y。z", 3)).contains("x=。y"));
+  }
+
+  private static MaxentModel trainMaxentModel() throws IOException {
+    return train(new SentenceDetectorFactory("eng", true, null, null), Locale.ENGLISH)
+        .getMaxentModel();
+  }
+
+  private static SentenceModel loadModelWithoutEOSEntry(String languageCode) throws IOException {
+    return serializeAndReload(new SentenceModel(languageCode, trainMaxentModel(),
+        Map.of("useTokenEnd", "true"), null));
+  }
+
+  private static SentenceModel serializeAndReload(SentenceModel model) throws IOException {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    model.serialize(out);
+    return new SentenceModel(new ByteArrayInputStream(out.toByteArray()));
   }
 
 }

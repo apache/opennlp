@@ -51,11 +51,9 @@ public class Factory {
 
     if ("th".equals(languageCode) || "tha".equals(languageCode)) {
       return new SentenceContextGenerator();
-    } else if ("pt".equals(languageCode) || "por".equals(languageCode)) {
-      return new DefaultSDContextGenerator(abbreviations, ptEosCharacters);
     }
 
-    return new DefaultSDContextGenerator(abbreviations, defaultEosCharacters);
+    return new DefaultSDContextGenerator(abbreviations, getEOSCharacters(languageCode));
   }
 
   public SDContextGenerator createSentenceContextGenerator(
