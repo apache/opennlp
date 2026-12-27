@@ -20,6 +20,8 @@ package opennlp.tools.postag;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -30,6 +32,7 @@ import opennlp.tools.formats.ResourceAsStreamFactory;
 import opennlp.tools.util.InputStreamFactory;
 import opennlp.tools.util.InsufficientTrainingDataException;
 import opennlp.tools.util.ObjectStream;
+import opennlp.tools.util.ObjectStreamUtils;
 import opennlp.tools.util.Parameters;
 import opennlp.tools.util.PlainTextByLineStream;
 import opennlp.tools.util.TrainingParameters;
@@ -87,6 +90,24 @@ public class POSTaggerMETest extends AbstractModelLoaderTest {
     //leave it as is
     testPOSTagger(new POSTaggerME(trainPennFormatPOSModel(ModelType.MAXENT),
         POSTagFormat.CUSTOM), sentence, expected);
+  }
+
+  @Test
+  void testTrainPerceptronSequenceWithPennTags() throws IOException {
+    List<POSSample> samples = new ArrayList<>();
+    for (int i = 0; i < 20; i++) {
+      samples.add(POSSample.parse("The_DT dog_NN runs_VBZ ._."));
+      samples.add(POSSample.parse("A_DT cat_NN sleeps_VBZ ._."));
+    }
+    TrainingParameters params = new TrainingParameters();
+    params.put(Parameters.ALGORITHM_PARAM, ModelType.PERCEPTRON_SEQUENCE.name());
+    params.put(Parameters.ITERATIONS_PARAM, 10);
+    params.put(Parameters.CUTOFF_PARAM, 0);
+
+    try (ObjectStream<POSSample> stream = ObjectStreamUtils.createObjectStream(samples)) {
+      POSModel model = POSTaggerME.train("en", stream, params, new POSTaggerFactory());
+      Assertions.assertNotNull(model);
+    }
   }
 
   @Test
