@@ -32,9 +32,9 @@ import java.util.TreeSet;
  * of the jar, followed by {@code .language}, {@code .version}, {@code .sha256} and, optionally,
  * {@code .name} for a model name other than the file name, e.g.
  * <pre>{@code
- * opennlp-en-ud-ewt-sentence-1.3-2.5.4.bin.language=en
- * opennlp-en-ud-ewt-sentence-1.3-2.5.4.bin.version=2.5.4
- * opennlp-en-ud-ewt-sentence-1.3-2.5.4.bin.sha256=4de58d12...
+ * opennlp-en-ud-ewt-sentence-1.4-3.0.1.bin.language=en
+ * opennlp-en-ud-ewt-sentence-1.4-3.0.1.bin.version=3.0.1
+ * opennlp-en-ud-ewt-sentence-1.4-3.0.1.bin.sha256=688eaf22...
  * }</pre>
  * A model is listed if it has a {@code .language} entry. As the keys differ per model, the indexes of
  * several jars can be concatenated into one, as it happens when jars are shaded into one jar.

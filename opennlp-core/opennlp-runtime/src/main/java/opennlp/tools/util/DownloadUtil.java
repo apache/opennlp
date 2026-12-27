@@ -70,7 +70,7 @@ public class DownloadUtil {
   private static final String BASE_URL =
       System.getProperty("OPENNLP_DOWNLOAD_BASE_URL", "https://dlcdn.apache.org/opennlp/");
   private static final String MODEL_URI_PATH =
-      System.getProperty("OPENNLP_DOWNLOAD_MODEL_PATH", "models/ud-models-1.3/");
+      System.getProperty("OPENNLP_DOWNLOAD_MODEL_PATH", "models/ud-models-1.4/");
   private static final String OPENNLP_DOWNLOAD_HOME = "OPENNLP_DOWNLOAD_HOME";
   private static final String CONNECT_TIMEOUT_PROPERTY = "OPENNLP_DOWNLOAD_CONNECT_TIMEOUT_MS";
   private static final String READ_TIMEOUT_PROPERTY = "OPENNLP_DOWNLOAD_READ_TIMEOUT_MS";
@@ -466,7 +466,7 @@ public class DownloadUtil {
 
   /**
    * Names the local copy of the model index after the last segment of the model path, for
-   * example {@code ud-models-1.3.index.html} for {@code models/ud-models-1.3/}. The base URL
+   * example {@code ud-models-1.4.index.html} for {@code models/ud-models-1.4/}. The base URL
    * is not part of the name, so hosts that serve the same model path share the copy.
    *
    * @param modelPath The model path, with or without trailing slashes.

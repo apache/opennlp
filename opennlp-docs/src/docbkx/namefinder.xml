@@ -172,7 +172,7 @@ ids2Labels.put(7, "B-MISC");
 ids2Labels.put(8, "I-MISC");
 SentenceDetector sentenceDetector =
     new SentenceDetectorME(new SentenceModel(
-        new File("/path/to/opennlp-en-ud-ewt-sentence-1.3-2.5.4.bin")));
+        new File("/path/to/opennlp-en-ud-ewt-sentence-1.4-3.0.1.bin")));
 String[] tokens = {"George", "Washington", "was", "president", "of", "the", "United", "States", "."};
 NameFinderDL nameFinderDL = new NameFinderDL(model, vocab, ids2Labels, sentenceDetector);
 // findInOriginal returns spans in the original input's coordinates.
