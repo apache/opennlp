@@ -152,6 +152,68 @@ org-start wc=ic=1.0 w&c=apache,ic=2.0 p1wc=lc=3.0]]>
 			averaging even if <code>UseAverage</code> is <code>false</code>.
 		</para>
 	</section>
+	<section xml:id="tools.ml.trainer-providers">
+		<title>Trainer providers</title>
+		<para>
+			The <code>Algorithm</code> training parameter names a trainer provider, resolved through
+			<code>Providers</code> as described in <xref linkend="intro.providers"/>. There are three
+			provider interfaces in <code>opennlp.tools.ml</code>, one per kind of trainer:
+			<code>EventTrainerProvider</code>, <code>EventModelSequenceTrainerProvider</code> and
+			<code>SequenceTrainerProvider</code>. The ML modules register the built-in trainers under
+			the names of <code>AlgorithmType</code>: <code>opennlp-ml-maxent</code> registers the event
+			trainers <code>MAXENT</code> and <code>MAXENT_QN</code>, <code>opennlp-ml-perceptron</code>
+			the event trainer <code>PERCEPTRON</code> and the event model sequence trainer
+			<code>PERCEPTRON_SEQUENCE</code>, and <code>opennlp-ml-bayes</code> the event trainer
+			<code>NAIVEBAYES</code>. Names are case-sensitive. Training parameters are passed to the
+			trainer when it is initialized, so the built-in providers support only the empty
+			<code>ProviderSpec</code>.
+		</para>
+		<para>
+			Models are read and written through <code>ModelFormatProvider</code> in
+			<code>opennlp.tools.ml.model</code>, named after the algorithm as well. The same modules
+			register the formats <code>MAXENT</code>, <code>MAXENT_QN</code>, <code>PERCEPTRON</code>
+			and <code>NAIVEBAYES</code>, which read and write the model types GIS, QN, Perceptron and
+			NaiveBayes. <code>GenericModelReader</code> and <code>GenericModelWriter</code> use them,
+			and load the reader or writer class of the model type by name if no format of that name
+			resolves, also when several formats of that name have the same priority or the
+			providers cannot be looked up.
+		</para>
+		<para>
+			A custom trainer registers a provider and is selected with <code>Algorithm=MY_TRAINER</code>:
+		</para>
+		<programlisting language="java"><![CDATA[public final class MyTrainerProvider implements EventTrainerProvider {
+
+  @Override
+  public String name() {
+    return "MY_TRAINER";
+  }
+
+  @Override
+  public EventTrainer<TrainingParameters> create(ProviderSpec spec) {
+    if (!supports(spec)) {
+      throw new IllegalArgumentException("Unsupported spec: " + spec);
+    }
+    return new MyTrainer();
+  }
+}]]></programlisting>
+		<para>
+			The jar lists <code>com.example.MyTrainerProvider</code> in
+			<code>META-INF/services/opennlp.tools.ml.EventTrainerProvider</code>. A provider that
+			uses a built-in name with a higher priority replaces the built-in trainer; with the same
+			priority, resolution fails with an <code>AmbiguousProviderException</code>. An operator
+			disables a trainer by name, for example
+			<code>-Dopennlp.provider.opennlp.tools.ml.EventTrainerProvider.disabled=NAIVEBAYES</code>.
+		</para>
+		<para>
+			If no provider has the name, the value is taken as the class name of a trainer, which
+			has to be in a package allowed by the <code>ExtensionLoader</code>, see
+			<xref linkend="tools.extension.allowlist"/>. The class name of a built-in trainer, such
+			as <code>opennlp.tools.ml.maxent.GISTrainer</code>, therefore keeps working, even when
+			its provider name is disabled. A name of <code>AlgorithmType</code> that no provider has
+			and that is not disabled denotes the trainer class of that type, so the built-in names
+			also work when the providers are not installed or not allowed.
+		</para>
+	</section>
 	<section xml:id="tools.ml.text-embeddings">
 		<title>Text embedding providers</title>
 		<para>

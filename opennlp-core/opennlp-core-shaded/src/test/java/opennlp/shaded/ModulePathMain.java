@@ -27,7 +27,11 @@ import java.util.Map;
 import opennlp.tools.dictionary.Dictionary;
 import opennlp.tools.document.DocumentAnnotatorProvider;
 import opennlp.tools.formats.WordTagSampleStreamFactory;
+import opennlp.tools.ml.AlgorithmType;
+import opennlp.tools.ml.EventModelSequenceTrainerProvider;
+import opennlp.tools.ml.EventTrainerProvider;
 import opennlp.tools.ml.libsvm.doccat.TermWeightingStrategy;
+import opennlp.tools.ml.model.ModelFormatProvider;
 import opennlp.tools.postag.POSModel;
 import opennlp.tools.postag.POSSample;
 import opennlp.tools.postag.POSTagFormat;
@@ -66,12 +70,19 @@ public final class ModulePathMain {
       require(module.equals(type.getModule().getName()),
           type + " is in " + type.getModule() + ", not in " + module);
     }
+    final Providers<EventTrainerProvider> trainers = Providers.of(EventTrainerProvider.class);
+    final Providers<ModelFormatProvider> formats = Providers.of(ModelFormatProvider.class);
     for (int i = 1; i < args.length; i++) {
       trainAndTag(args[i]);
+      require(trainers.byName(args[i]).isPresent(), "No event trainer provider " + args[i]);
+      require(formats.byName(args[i]).isPresent(), "No model format provider " + args[i]);
     }
     readDictionary();
     require(Providers.of(DocumentAnnotatorProvider.class)
         .byName(StemmerAnnotatorProvider.NAME).isPresent(), "No stemmer provider found");
+    final String sequence = AlgorithmType.PERCEPTRON_SEQUENCE.getAlgorithmType();
+    require(Providers.of(EventModelSequenceTrainerProvider.class).byName(sequence).isPresent(),
+        "No event model sequence trainer provider " + sequence);
   }
 
   private static void trainAndTag(String algorithm) throws IOException {

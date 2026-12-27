@@ -416,7 +416,10 @@ Arguments description:
             that name. The provider SPI in <code>opennlp.tools.util.ext</code> works the other way
             around: a jar on the class path announces what it can do, and OpenNLP picks an
             implementation for the request at hand. It is meant for optional implementations that
-            ship separately, such as an annotator, a stemmer or an embedder.
+            ship separately, such as an annotator, a stemmer or an embedder. Where a value may
+            name either, such as the <code>Algorithm</code> training parameter, OpenNLP first
+            resolves a provider of that name and falls back to the class name, which the
+            <code>ExtensionLoader</code> allow-list guards.
         </para>
         <para>
             Each service interface has a provider interface of its own that extends
@@ -554,7 +557,17 @@ Providers<DocumentAnnotatorProvider> providers = Providers.ofTrusted(
             The runtime registers one provider, <code>stemmer</code>, which creates a
             <code>StemmerAnnotator</code> for a request without location whose only option is
             <code>algorithm</code>: <code>porter</code>, which is also the default when the
-            option is absent, for the Porter stemmer, or the name of a Snowball algorithm.
+            option is absent, for the Porter stemmer, or the name of a Snowball algorithm. The ML
+            modules register trainer and model format providers, see
+            <xref linkend="tools.ml.trainer-providers"/>.
+        </para>
+        <para>
+            An application that repackages OpenNLP into a single jar has to merge the
+            <code>META-INF/services</code> files of the modules, for example with the
+            <code>ServicesResourceTransformer</code> of the Maven Shade Plugin. Otherwise only one
+            module's file survives and the providers of the other modules are not found. The
+            built-in trainer names such as <code>MAXENT</code> then fall back to the trainer
+            classes, see <xref linkend="tools.ml.trainer-providers"/>.
         </para>
     </section>
 
