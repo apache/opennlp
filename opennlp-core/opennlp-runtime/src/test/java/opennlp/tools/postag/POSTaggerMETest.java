@@ -107,6 +107,8 @@ public class POSTaggerMETest extends AbstractModelLoaderTest {
     try (ObjectStream<POSSample> stream = ObjectStreamUtils.createObjectStream(samples)) {
       POSModel model = POSTaggerME.train("en", stream, params, new POSTaggerFactory());
       Assertions.assertNotNull(model);
+      testPOSTagger(new POSTaggerME(model, POSTagFormat.PENN),
+          new String[] {"The", "cat", "runs", "."}, new String[] {"DT", "NN", "VBZ", "."});
     }
   }
 
