@@ -22,10 +22,13 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import opennlp.tools.ml.model.AbstractModel;
 import opennlp.tools.ml.model.BinaryFileDataReader;
@@ -49,6 +52,36 @@ public class QNTrainerTest {
     trainingParameters.put(Parameters.CUTOFF_PARAM, 1);
     testDataIndexer = new OnePassRealValueDataIndexer();
     testDataIndexer.init(trainingParameters, new HashMap<>());
+  }
+
+  private static Stream<String> validAlgorithmNames() {
+    return Stream.of(QNTrainer.MAXENT_QN_VALUE, QNTrainer.class.getName());
+  }
+
+  @ParameterizedTest
+  @MethodSource("validAlgorithmNames")
+  void testValidateAcceptsAlgorithmNameAndClassName(String algorithmName) {
+    TrainingParameters params = new TrainingParameters();
+    params.put(Parameters.ALGORITHM_PARAM, algorithmName);
+
+    QNTrainer trainer = new QNTrainer();
+    trainer.init(params, null);
+
+    Assertions.assertDoesNotThrow(trainer::validate);
+  }
+
+  @Test
+  void testValidateRejectsUnknownAlgorithm() {
+    TrainingParameters params = new TrainingParameters();
+    params.put(Parameters.ALGORITHM_PARAM, "UNKNOWN");
+
+    QNTrainer trainer = new QNTrainer();
+    trainer.init(params, null);
+
+    IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class,
+        trainer::validate);
+    Assertions.assertEquals("algorithmName must be " + QNTrainer.MAXENT_QN_VALUE
+        + " or " + QNTrainer.class.getName(), e.getMessage());
   }
 
   @Test

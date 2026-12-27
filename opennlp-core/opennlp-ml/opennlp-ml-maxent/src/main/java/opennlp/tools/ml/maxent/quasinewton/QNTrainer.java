@@ -49,6 +49,8 @@ public class QNTrainer extends AbstractEventTrainer<TrainingParameters> {
 
   public static final String MAXENT_QN_VALUE = "MAXENT_QN";
 
+  private static final String MAXENT_QN_CLASS = QNTrainer.class.getName();
+
   public static final String THREADS_PARAM = "Threads";
   public static final int THREADS_DEFAULT  = 1;
 
@@ -144,8 +146,11 @@ public class QNTrainer extends AbstractEventTrainer<TrainingParameters> {
     super.validate();
 
     String algorithmName = getAlgorithm();
-    if (algorithmName != null && !(MAXENT_QN_VALUE.equals(algorithmName))) {
-      throw new IllegalArgumentException("algorithmName must be " + MAXENT_QN_VALUE);
+    if (algorithmName != null
+        && !MAXENT_QN_VALUE.equals(algorithmName)
+        && !MAXENT_QN_CLASS.equals(algorithmName)) {
+      throw new IllegalArgumentException("algorithmName must be " + MAXENT_QN_VALUE
+          + " or " + MAXENT_QN_CLASS);
     }
 
     // Number of Hessian updates to remember
