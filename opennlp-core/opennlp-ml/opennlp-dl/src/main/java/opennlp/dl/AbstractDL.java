@@ -322,7 +322,7 @@ public abstract class AbstractDL implements AutoCloseable {
       }
       if (inferenceOptions.isGpu()) {
         // addCUDA needs ONNX Runtime's default logger, which exists once an environment does.
-        OrtEnvironment.getEnvironment();
+        initializeNative(OrtEnvironment::getEnvironment);
         sessionOptions.addCUDA(inferenceOptions.getGpuDeviceId());
       }
     } catch (OrtException | RuntimeException e) {
@@ -353,7 +353,9 @@ public abstract class AbstractDL implements AutoCloseable {
    * because its message, such as a missing system library, is the useful one. On other
    * platforms the guidance is followed by the original message, so the reason a library
    * given through {@code onnxruntime.native.path} or {@code java.library.path} failed
-   * stays visible. Package-private for tests.
+   * stays visible. The operation runs with the class loader of ONNX Runtime as the thread
+   * context class loader, so that the shutdown hook ONNX Runtime registers on first use does not
+   * keep the class loader of the calling application reachable. Package-private for tests.
    *
    * @param nativeOperation The operation to run.
    * @param osName The operating system name, as in the {@code os.name} system property.
@@ -367,6 +369,9 @@ public abstract class AbstractDL implements AutoCloseable {
    */
   static <T> T initializeNative(final Supplier<T> nativeOperation, final String osName,
                                 final String architecture) {
+    final Thread thread = Thread.currentThread();
+    final ClassLoader previous = thread.getContextClassLoader();
+    thread.setContextClassLoader(OrtEnvironment.class.getClassLoader());
     try {
       return nativeOperation.get();
     } catch (UnsatisfiedLinkError e) {
@@ -381,6 +386,8 @@ public abstract class AbstractDL implements AutoCloseable {
       }
       throw withCause(
           new NoClassDefFoundError(unbundledPlatformMessage(osName, architecture, e)), e);
+    } finally {
+      thread.setContextClassLoader(previous);
     }
   }
 

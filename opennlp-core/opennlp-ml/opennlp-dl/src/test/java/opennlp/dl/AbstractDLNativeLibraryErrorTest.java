@@ -16,6 +16,10 @@
  */
 package opennlp.dl;
 
+import java.net.URL;
+import java.net.URLClassLoader;
+
+import ai.onnxruntime.OrtEnvironment;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -43,6 +47,39 @@ class AbstractDLNativeLibraryErrorTest {
   void returnsTheOperationResult() {
     final Object result = new Object();
     assertSame(result, AbstractDL.initializeNative(() -> result, UNBUNDLED_OS, UNBUNDLED_ARCH));
+  }
+
+  @Test
+  void runsTheOperationWithTheContextClassLoaderOfOnnxRuntime() throws Exception {
+    final Thread thread = Thread.currentThread();
+    final ClassLoader previous = thread.getContextClassLoader();
+    try (URLClassLoader application = new URLClassLoader(new URL[0], null)) {
+      thread.setContextClassLoader(application);
+
+      assertSame(OrtEnvironment.class.getClassLoader(), AbstractDL.initializeNative(
+          thread::getContextClassLoader, BUNDLED_OS, BUNDLED_ARCH));
+      assertSame(application, thread.getContextClassLoader());
+    } finally {
+      thread.setContextClassLoader(previous);
+    }
+  }
+
+  @Test
+  void restoresTheContextClassLoaderWhenTheOperationFails() throws Exception {
+    final Thread thread = Thread.currentThread();
+    final ClassLoader previous = thread.getContextClassLoader();
+    try (URLClassLoader application = new URLClassLoader(new URL[0], null)) {
+      thread.setContextClassLoader(application);
+      final UnsatisfiedLinkError original = new UnsatisfiedLinkError(LOADER_MESSAGE);
+
+      assertSame(original, assertThrows(UnsatisfiedLinkError.class,
+          () -> AbstractDL.initializeNative(() -> {
+            throw original;
+          }, BUNDLED_OS, BUNDLED_ARCH)));
+      assertSame(application, thread.getContextClassLoader());
+    } finally {
+      thread.setContextClassLoader(previous);
+    }
   }
 
   @Test
