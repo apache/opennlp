@@ -131,9 +131,9 @@ if(sm != null) {
       For each model, the keys start with the path of the model in the jar:
 
       <programlisting language="java">
-<![CDATA[opennlp-en-ud-ewt-sentence-1.3-2.5.4.bin.version=2.5.4
-opennlp-en-ud-ewt-sentence-1.3-2.5.4.bin.sha256=4de58d12b09421003c8b1ba13e8b58ec533b28e1f22a65272119dc0993d333e8
-opennlp-en-ud-ewt-sentence-1.3-2.5.4.bin.language=en]]>
+<![CDATA[opennlp-en-ud-ewt-sentence-1.4-3.0.1.bin.version=3.0.1
+opennlp-en-ud-ewt-sentence-1.4-3.0.1.bin.sha256=688eaf22d112f3d96eb687e8f48efbb84a15079255f069f93e0430f61649f932
+opennlp-en-ud-ewt-sentence-1.4-3.0.1.bin.language=en]]>
       </programlisting>
 
       An optional <code>.name</code> key sets a model name other than the file name, e.g. for models

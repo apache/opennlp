@@ -82,7 +82,7 @@ public class OpennlpUtilTest extends AbstractTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"opennlp-en-ud-ewt-sentence-1.3-2.5.4.bin"})
+  @ValueSource(strings = {"opennlp-en-ud-ewt-sentence-1.4-3.0.1.bin"})
   void testLoadBytes(String file) {
     try {
       byte[] data = OpennlpUtil.loadBytes(OPENNLP_DIR.resolve(file).toFile());

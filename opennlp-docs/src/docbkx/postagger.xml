@@ -40,7 +40,7 @@ under the License.
 		only intended for demonstration and testing.
 		Download the English maxent pos model and start the POS Tagger Tool with this command:
 		<screen>
-<![CDATA[$ opennlp POSTagger opennlp-en-ud-ewt-pos-1.3-2.5.4.bin]]>
+<![CDATA[$ opennlp POSTagger opennlp-en-ud-ewt-pos-1.4-3.0.1.bin]]>
 		 </screen>
 		The POS Tagger now reads a tokenized sentence per line from stdin.
 		Copy these two sentences to the console:
@@ -68,7 +68,7 @@ Mr._PROPN Vinken_PROPN is_AUX chairman_NOUN of_ADP Elsevier_ADJ N.V._PROPN ,_PUN
 			First the pos model must be loaded into memory from disk or another source.
 			In the sample below it is loaded from disk.
 			<programlisting language="java">
-<![CDATA[try (InputStream modelIn = new FileInputStream("opennlp-en-ud-ewt-pos-1.3-2.5.4.bin"){
+<![CDATA[try (InputStream modelIn = new FileInputStream("opennlp-en-ud-ewt-pos-1.4-3.0.1.bin"){
   POSModel model = new POSModel(modelIn);
 }]]>
 			</programlisting>
@@ -339,7 +339,7 @@ Arrays.stream(tags).forEach(k -> System.out.print(k + " "));]]>
 							PROPN OTHER PRON ADJ NOUN PUNCT
 
 				Output with the default model
-				    POS Tags using the default model (opennlp-en-ud-ewt-pos-1.3-2.5.4.bin):	\
+				    POS Tags using the default model (opennlp-en-ud-ewt-pos-1.4-3.0.1.bin):	\
 							NOUN AUX PRON ADJ NOUN PUNCT
 			</literallayout>
 		</para>

@@ -105,7 +105,7 @@ A form of asbestos once used to make Kent cigarette filters has caused a high
 			To use the learnable tokenizer download the english token model from
 			our website.
 			<screen>
-<![CDATA[$ opennlp TokenizerME opennlp-en-ud-ewt-tokens-1.3-2.5.4.bin]]>
+<![CDATA[$ opennlp TokenizerME opennlp-en-ud-ewt-tokens-1.4-3.0.1.bin]]>
 		    </screen>
 			To test the tokenizer copy the sample from above to the console. The
 			whitespace separated tokens will be written back to the
@@ -114,7 +114,7 @@ A form of asbestos once used to make Kent cigarette filters has caused a high
 		<para>
 			Usually the input is read from a file and written to a file.
 			<screen>
-<![CDATA[$ opennlp TokenizerME opennlp-en-ud-ewt-tokens-1.3-2.5.4.bin < article.txt > article-tokenized.txt]]>
+<![CDATA[$ opennlp TokenizerME opennlp-en-ud-ewt-tokens-1.4-3.0.1.bin < article.txt > article-tokenized.txt]]>
 		    </screen>
 			It can be done in the same way for the Simple Tokenizer.
 		</para>
@@ -156,7 +156,7 @@ London share prices were bolstered largely by continued gains on Wall Street and
 			must be created first. The following code sample shows how a model
 			can be loaded.
 			<programlisting language="java">
-<![CDATA[try (InputStream modelIn = new FileInputStream("opennlp-en-ud-ewt-tokens-1.3-2.5.4.bin")) {
+<![CDATA[try (InputStream modelIn = new FileInputStream("opennlp-en-ud-ewt-tokens-1.4-3.0.1.bin")) {
   TokenizerModel model = new TokenizerModel(modelIn);
 }]]>
 		 </programlisting>

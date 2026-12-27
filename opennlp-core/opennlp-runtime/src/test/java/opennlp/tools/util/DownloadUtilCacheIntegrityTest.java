@@ -246,7 +246,7 @@ public class DownloadUtilCacheIntegrityTest {
   @Test
   @Timeout(value = 15, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   void testIndexReadTimeoutUsesLocalCopy() throws Exception {
-    final String modelName = "opennlp-en-ud-ewt-sentence-1.3-2.5.4.bin";
+    final String modelName = "opennlp-en-ud-ewt-sentence-1.4-3.0.1.bin";
     final Path localIndex = tempDir.resolve("index.html");
     final String cachedPage = "<a href='" + modelName + "'>Cached model</a>";
     Files.writeString(localIndex, cachedPage, StandardCharsets.UTF_8);
@@ -258,7 +258,7 @@ public class DownloadUtilCacheIntegrityTest {
     try (ResourceInstallerHttpTest.StubServer server =
         new ResourceInstallerHttpTest.StubServer();
         AutoCloseable release = releaseBody::countDown) {
-      final String remoteName = "opennlp-de-ud-gsd-sentence-1.3-2.5.4.bin";
+      final String remoteName = "opennlp-de-ud-gsd-sentence-1.4-3.0.1.bin";
       final byte[] remotePage = ("<a href='" + remoteName + "'>Remote model</a>\nx")
           .getBytes(StandardCharsets.UTF_8);
       server.route("/models/", out -> {
