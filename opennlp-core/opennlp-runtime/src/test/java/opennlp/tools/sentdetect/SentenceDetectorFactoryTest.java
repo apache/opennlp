@@ -20,12 +20,17 @@ package opennlp.tools.sentdetect;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
+import java.util.Properties;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import opennlp.tools.dictionary.Dictionary;
+import opennlp.tools.ml.model.MaxentModel;
 import opennlp.tools.sentdetect.DummySentenceDetectorFactory.DummyDictionary;
 import opennlp.tools.sentdetect.DummySentenceDetectorFactory.DummyEOSScanner;
 import opennlp.tools.sentdetect.DummySentenceDetectorFactory.DummySDContextGenerator;
@@ -160,6 +165,48 @@ public class SentenceDetectorFactoryTest extends AbstractSentenceDetectorTest {
     Assertions.assertInstanceOf(DummySDContextGenerator.class, factory.getSDContextGenerator());
     Assertions.assertInstanceOf(DummyEOSScanner.class, factory.getEndOfSentenceScanner());
     Assertions.assertArrayEquals(eos, factory.getEOSCharacters());
+  }
+
+  @Test
+  void testJpnDefaultsWithoutManifestEos() throws IOException {
+    SentenceModel englishModel = train(
+        new SentenceDetectorFactory("eng", true, null, null), Locale.ENGLISH);
+    SentenceDetectorFactory jpnFactory = new SentenceDetectorFactory("jpn", true, null, null);
+    SentenceModel model = new NoEosSentenceModel(englishModel.getMaxentModel(), jpnFactory);
+    Assertions.assertNull(model.getManifestProperty("eosCharacters"));
+
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    model.serialize(out);
+
+    SentenceModel fromSerialized = new SentenceModel(
+        new ByteArrayInputStream(out.toByteArray()));
+    SentenceDetectorFactory factory = fromSerialized.getFactory();
+    EndOfSentenceScanner scanner = factory.getEndOfSentenceScanner();
+
+    Assertions.assertEquals(List.of(4, 9), scanner.getPositions("京都です。大阪です。"));
+    SDContextGenerator contextGenerator = factory.getSDContextGenerator();
+    Assertions.assertTrue(Arrays.asList(
+        contextGenerator.getContext("京都です。大阪です。", 9)).contains("x=。大阪です"));
+    Assertions.assertArrayEquals(Factory.jpnEosCharacters, factory.getEOSCharacters());
+  }
+
+  @Test
+  void testThaiContextGeneratorIsPreserved() {
+    SDContextGenerator contextGenerator = new Factory()
+        .createSentenceContextGenerator("tha", Collections.emptySet());
+    Assertions.assertInstanceOf(
+        opennlp.tools.sentdetect.lang.th.SentenceContextGenerator.class, contextGenerator);
+  }
+
+  private static class NoEosSentenceModel extends SentenceModel {
+
+    private static final long serialVersionUID = 1L;
+
+    NoEosSentenceModel(MaxentModel sentModel, SentenceDetectorFactory factory) {
+      super("jpn", sentModel, Collections.emptyMap(), factory);
+      Properties manifest = (Properties) artifactMap.get(MANIFEST_ENTRY);
+      manifest.remove("eosCharacters");
+    }
   }
 
 }

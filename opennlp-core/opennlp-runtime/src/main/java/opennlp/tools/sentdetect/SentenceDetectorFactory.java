@@ -158,10 +158,11 @@ public class SentenceDetectorFactory extends BaseToolFactory {
         if (prop != null) {
           this.eosCharacters = eosStringToCharArray(prop);
         }
-      } else {
+      }
+      if (this.eosCharacters == null) {
         // get from language dependent factory
         Factory f = new Factory();
-        this.eosCharacters = f.getEOSCharacters(languageCode);
+        this.eosCharacters = f.getEOSCharacters(getLanguageCode());
       }
     }
     return this.eosCharacters;
@@ -202,7 +203,7 @@ public class SentenceDetectorFactory extends BaseToolFactory {
     if (eosChars != null && eosChars.length > 0) {
       return f.createEndOfSentenceScanner(eosChars);
     } else {
-      return f.createEndOfSentenceScanner(this.languageCode);
+      return f.createEndOfSentenceScanner(getLanguageCode());
     }
   }
 
@@ -222,7 +223,7 @@ public class SentenceDetectorFactory extends BaseToolFactory {
     if (eosChars != null && eosChars.length > 0) {
       return f.createSentenceContextGenerator(abbs, eosChars);
     } else {
-      return f.createSentenceContextGenerator(this.languageCode, abbs);
+      return f.createSentenceContextGenerator(getLanguageCode(), abbs);
     }
   }
 
