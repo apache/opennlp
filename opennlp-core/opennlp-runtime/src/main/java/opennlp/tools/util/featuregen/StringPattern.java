@@ -53,9 +53,9 @@ public class StringPattern {
 
     int digits = 0;
 
-    for (int i = 0; i < token.length(); i++) {
-      final char ch = token.charAt(i);
-      final int letterType = Character.getType(ch);
+    for (int i = 0; i < token.length(); ) {
+      final int codePoint = token.codePointAt(i);
+      final int letterType = Character.getType(codePoint);
       boolean isLetter = letterType == Character.UPPERCASE_LETTER ||
           letterType == Character.LOWERCASE_LETTER ||
           letterType == Character.TITLECASE_LETTER ||
@@ -92,7 +92,7 @@ public class StringPattern {
           pattern &= ~ALL_DIGIT;
         }
 
-        switch (ch) {
+        switch (codePoint) {
           case ',':
             pattern |= CONTAINS_COMMA;
             break;
@@ -115,29 +115,40 @@ public class StringPattern {
       }
 
       // for Japanese...
-      final int codePoint = token.codePointAt(i);
       final Character.UnicodeScript us = Character.UnicodeScript.of(codePoint);
-      if (us != Character.UnicodeScript.COMMON) {
-        if (us == Character.UnicodeScript.LATIN) {
-          pattern &= ~(ALL_HIRAGANA | ALL_KATAKANA);
-        }
-        else if (us == Character.UnicodeScript.HAN) {
-          pattern &= ~(ALL_HIRAGANA | ALL_KATAKANA | ALL_LOWERCASE_LETTER);
-        }
-        else if (us == Character.UnicodeScript.HIRAGANA) {
-          pattern &= ~(ALL_KATAKANA | ALL_LOWERCASE_LETTER);
-        }
-        else if (us == Character.UnicodeScript.KATAKANA) {
-          pattern &= ~(ALL_HIRAGANA | ALL_LOWERCASE_LETTER);
-        }
+      if (us == Character.UnicodeScript.HIRAGANA) {
+        pattern &= ~(ALL_KATAKANA | ALL_LOWERCASE_LETTER);
       }
-      else {
-        if (ch != '・' && ch != 'ー' && ch != '〜')
-          pattern &= ~(ALL_HIRAGANA | ALL_KATAKANA);
+      else if (us == Character.UnicodeScript.KATAKANA) {
+        pattern &= ~(ALL_HIRAGANA | ALL_LOWERCASE_LETTER);
       }
+      else if (us == Character.UnicodeScript.HAN) {
+        pattern &= ~(ALL_HIRAGANA | ALL_KATAKANA | ALL_LOWERCASE_LETTER);
+      }
+      else if (!isSharedKanaCharacter(codePoint)) {
+        // Latin, Cyrillic, Greek, Hangul, punctuation and every other script.
+        pattern &= ~(ALL_HIRAGANA | ALL_KATAKANA);
+      }
+
+      i += Character.charCount(codePoint);
     }
 
     return new StringPattern(pattern, digits);
+  }
+
+  /**
+   * Tests whether a code point belongs to Hiragana and Katakana alike, and so keeps a token
+   * that is otherwise one of them: the middle dot, the prolonged sound mark, the wave dash,
+   * the voiced sound marks (combining, spacing and halfwidth) and the halfwidth middle dot.
+   */
+  private static boolean isSharedKanaCharacter(int codePoint) {
+    return switch (codePoint) {
+      case 0x301C,  // WAVE DASH
+           0x3099, 0x309A, 0x309B, 0x309C,  // voiced and semi-voiced sound marks
+           0x30FB, 0x30FC,  // KATAKANA MIDDLE DOT and PROLONGED SOUND MARK
+           0xFF65, 0xFF70, 0xFF9E, 0xFF9F -> true;  // the halfwidth forms
+      default -> false;
+    };
   }
 
   /**

@@ -156,4 +156,32 @@ public class FeatureGeneratorUtilTest {
     Assertions.assertEquals("jak", FeatureGeneratorUtil.tokenFeature("オープン・ソ〜ス・ソフトウェア"));
     Assertions.assertEquals("other", FeatureGeneratorUtil.tokenFeature("アパッチ・ソフトウェア財団"));
   }
+
+  @Test
+  void testNonJapaneseScriptsAreNotKana() {
+    Assertions.assertEquals("lc", FeatureGeneratorUtil.tokenFeature("привет"));
+    Assertions.assertEquals("ic", FeatureGeneratorUtil.tokenFeature("Привет"));
+    Assertions.assertEquals("ac", FeatureGeneratorUtil.tokenFeature("ПРИВЕТ"));
+    Assertions.assertEquals("lc", FeatureGeneratorUtil.tokenFeature("αβγ"));
+    Assertions.assertEquals("ic", FeatureGeneratorUtil.tokenFeature("Αβγ"));
+    for (String word : new String[] {"한국어", "مرحبا", "ไทย"}) {
+      Assertions.assertNotEquals("jah", FeatureGeneratorUtil.tokenFeature(word), word);
+      Assertions.assertNotEquals("jak", FeatureGeneratorUtil.tokenFeature(word), word);
+    }
+  }
+
+  @Test
+  void testJapaneseHalfwidthKatakana() {
+    Assertions.assertEquals("jak", FeatureGeneratorUtil.tokenFeature("\uFF7A\uFF70\uFF8B\uFF70"));
+    Assertions.assertEquals("jak", FeatureGeneratorUtil.tokenFeature("\uFF79\uFF9E\uFF70\uFF91"));
+    Assertions.assertEquals("other",
+        FeatureGeneratorUtil.tokenFeature("\uFF79\uFF9E\uFF70\uFF91\u8CA1\u56E3"));
+  }
+
+  @Test
+  void testSupplementaryDigitsAreDigits() {
+    // two MATHEMATICAL BOLD DIGITs
+    Assertions.assertEquals("2d", FeatureGeneratorUtil.tokenFeature("\uD835\uDFCE\uD835\uDFCF"));
+  }
+
 }

@@ -140,4 +140,70 @@ public class StringPatternTest {
     Assertions.assertFalse(StringPattern.recognize("---.1/,").containsLetters());
   }
 
+  @Test
+  void testHiraganaAndKatakanaFlagsAreJapaneseOnly() {
+    for (String word : new String[] {"привет", "Привет", "ПРИВЕТ", "αβγ", "한국어", "مرحبا", "ไทย"}) {
+      final StringPattern pattern = StringPattern.recognize(word);
+      Assertions.assertFalse(pattern.isAllHiragana(), word);
+      Assertions.assertFalse(pattern.isAllKatakana(), word);
+      Assertions.assertTrue(pattern.isAllLetter(), word);
+    }
+  }
+
+  @Test
+  void testIsAllKatakanaHalfwidth() {
+    Assertions.assertTrue(StringPattern.recognize("\uFF7A\uFF70\uFF8B\uFF70").isAllKatakana()); // koohii
+    Assertions.assertTrue(StringPattern.recognize("\uFF79\uFF9E\uFF70\uFF91").isAllKatakana()); // geemu
+    Assertions.assertTrue(StringPattern.recognize("\uFF71\uFF9D\uFF8A\uFF9F\uFF9D").isAllKatakana()); // anpan
+    Assertions.assertTrue(StringPattern.recognize("\uFF71\uFF65\uFF72").isAllKatakana());
+    Assertions.assertFalse(StringPattern.recognize("\uFF71\uFF9E\u3042").isAllKatakana());
+    Assertions.assertFalse(StringPattern.recognize("\uFF71\uFF9E\uFF71A").isAllKatakana());
+    Assertions.assertFalse(StringPattern.recognize("\uFF71\uFF9E\uFF71\uFF9E").isAllHiragana());
+  }
+
+  @Test
+  void testSoundMarksKeepTheKanaScript() {
+    // HIRAGANA LETTER KA and COMBINING KATAKANA-HIRAGANA VOICED SOUND MARK, as in decomposed text
+    Assertions.assertTrue(StringPattern.recognize("\u304B\u3099").isAllHiragana());
+    Assertions.assertTrue(StringPattern.recognize("\u30AB\u3099").isAllKatakana());
+    Assertions.assertFalse(StringPattern.recognize("\u30AB\u3099").isAllHiragana());
+    // KATAKANA LETTER SO and KATAKANA-HIRAGANA VOICED SOUND MARK
+    Assertions.assertTrue(StringPattern.recognize("\u30BD\u309B").isAllKatakana());
+  }
+
+  @Test
+  void testSupplementaryLetters() {
+    // U+20BB7 (CJK Extension B) next to two letters of the Basic Multilingual Plane
+    final String yoshinoya = "\uD842\uDFB7\u91CE\u5BB6";
+    Assertions.assertTrue(StringPattern.recognize(yoshinoya).isAllLetter());
+    Assertions.assertTrue(StringPattern.recognize(yoshinoya).containsLetters());
+    Assertions.assertFalse(StringPattern.recognize(yoshinoya).isAllHiragana());
+    Assertions.assertFalse(StringPattern.recognize("\uD842\uDFB7").isAllKatakana());
+
+    // DESERET CAPITAL LETTER LONG I and DESERET SMALL LETTER LONG I
+    final String capital = "\uD801\uDC00";
+    final String small = "\uD801\uDC28";
+    Assertions.assertTrue(StringPattern.recognize(capital + small).isInitialCapitalLetter());
+    Assertions.assertTrue(StringPattern.recognize(capital + capital).isAllCapitalLetter());
+    Assertions.assertTrue(StringPattern.recognize(small + small).isAllLowerCaseLetter());
+    Assertions.assertFalse(StringPattern.recognize(small + capital).isAllLowerCaseLetter());
+    Assertions.assertFalse(StringPattern.recognize(small).isAllHiragana());
+    Assertions.assertFalse(StringPattern.recognize(small).isAllKatakana());
+  }
+
+  @Test
+  void testSupplementaryDigits() {
+    // MATHEMATICAL BOLD DIGIT ZERO and ONE
+    final StringPattern pattern = StringPattern.recognize("\uD835\uDFCE\uD835\uDFCF");
+    Assertions.assertTrue(pattern.isAllDigit());
+    Assertions.assertTrue(pattern.containsDigit());
+    Assertions.assertEquals(2, pattern.digits());
+  }
+
+  @Test
+  void testUnpairedSurrogateIsNotALetter() {
+    Assertions.assertFalse(StringPattern.recognize("a\uD842").isAllLetter());
+    Assertions.assertFalse(StringPattern.recognize("\uDFB7b").isAllLetter());
+  }
+
 }
