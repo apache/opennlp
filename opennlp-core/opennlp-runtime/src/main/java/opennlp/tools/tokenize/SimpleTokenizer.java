@@ -89,9 +89,11 @@ public class SimpleTokenizer extends AbstractTokenizer {
     List<Span> tokens = new ArrayList<>();
     int sl = s.length();
     int start = -1;
-    char pc = 0;
-    for (int ci = 0; ci < sl; ci++) {
-      char c = s.charAt(ci);
+    int pc = 0;
+    int width;
+    for (int ci = 0; ci < sl; ci += width) {
+      final int c = s.codePointAt(ci);
+      width = Character.charCount(c);
       if (StringUtil.isWhitespace(c)) {
         charType = CharacterEnum.WHITESPACE;
       }
@@ -115,7 +117,8 @@ public class SimpleTokenizer extends AbstractTokenizer {
           start = ci;
         }
       }
-      if (keepNewLines && StringUtil.isLineBreak(c)) {
+      // Every line break is a single UTF-16 unit.
+      if (keepNewLines && width == 1 && StringUtil.isLineBreak((char) c)) {
         tokens.add(new Span(ci, ci + 1));
         start = ci + 1;
       }
