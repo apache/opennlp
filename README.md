@@ -26,6 +26,9 @@ Welcome to Apache OpenNLP!
 [![GitHub pull requests](https://img.shields.io/github/issues-pr-raw/apache/opennlp.svg)](https://github.com/apache/opennlp/pulls)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/apache/opennlp/badge)](https://api.securityscorecards.dev/projects/github.com/apache/opennlp)
 [![CI CO2eq](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/apache/opennlp/badges/badge.json)](https://github.com/DigitalPebble/aspen)
+[![CI water](https://img.shields.io/badge/dynamic/json?url=https://raw.githubusercontent.com/apache/opennlp/badges/badge.json&query=$.water_cooling_l&label=CI%20%F0%9F%92%A7&suffix=%20L&color=blue)](https://github.com/DigitalPebble/aspen)
+[![CI energy](https://img.shields.io/badge/dynamic/json?url=https://raw.githubusercontent.com/apache/opennlp/badges/badge.json&query=$.energy_wh&label=CI%20%E2%9A%A1&suffix=%20Wh&color=yellow)](https://github.com/DigitalPebble/aspen)
+
 
 The Apache OpenNLP library is a machine learning based toolkit for the processing of natural language text.
 
@@ -77,7 +80,7 @@ Currently, the library has different modules:
 * `opennlp-ml-perceptron` : Perceptron-based machine learning implementation.
 * `opennlp-ml-libsvm` : Support Vector Machine (SVM) based text classification via [zlibsvm](https://github.com/rzo1/zlibsvm).
 * `opennlp-dl` : Apache OpenNLP adapter for [ONNX](https://onnx.ai) models using the `onnxruntime` dependency.
-* `opennlp-dl-gpu` : Replaces `onnxruntime` with the `onnxruntime_gpu` dependency to support GPU acceleration.
+* `opennlp-dl-gpu` : Replaces `onnxruntime` with `onnxruntime_gpu` dependency to support GPU acceleration.
 * `opennlp-model-resolver` : Classes for discovering and loading Apache OpenNLP models from the classpath.
 * `opennlp-formats` : Support for reading and writing various NLP training and data formats.
 * `opennlp-cli` : The command-line tools for training, evaluating, and running models.
