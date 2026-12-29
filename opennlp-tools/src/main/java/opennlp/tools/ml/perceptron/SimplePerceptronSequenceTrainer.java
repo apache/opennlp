@@ -58,6 +58,8 @@ public class SimplePerceptronSequenceTrainer extends AbstractEventModelSequenceT
 
   private static final Logger logger = LoggerFactory.getLogger(SimplePerceptronSequenceTrainer.class);
   public static final String PERCEPTRON_SEQUENCE_VALUE = "PERCEPTRON_SEQUENCE";
+  private static final String PERCEPTRON_SEQUENCE_CLASS =
+      SimplePerceptronSequenceTrainer.class.getName();
 
   private int iterations;
   private SequenceStream<Event> sequenceStream;
@@ -114,8 +116,9 @@ public class SimplePerceptronSequenceTrainer extends AbstractEventModelSequenceT
   /**
    * {@inheritDoc}
    *
-   * @throws IllegalArgumentException Thrown if the algorithm name is not equal to
-   *                                  {{@link #PERCEPTRON_SEQUENCE_VALUE}}.
+   * @throws IllegalArgumentException Thrown if the algorithm name is neither
+   *                                  {@link #PERCEPTRON_SEQUENCE_VALUE} nor the trainer class
+   *                                  name.
    */
   @Override
   public void validate() {
@@ -123,8 +126,10 @@ public class SimplePerceptronSequenceTrainer extends AbstractEventModelSequenceT
 
     String algorithmName = getAlgorithm();
     if (algorithmName != null) {
-      if (!PERCEPTRON_SEQUENCE_VALUE.equals(algorithmName)) {
-        throw new IllegalArgumentException("algorithmName must be PERCEPTRON_SEQUENCE");
+      if (!PERCEPTRON_SEQUENCE_VALUE.equals(algorithmName)
+          && !PERCEPTRON_SEQUENCE_CLASS.equals(algorithmName)) {
+        throw new IllegalArgumentException("algorithmName must be "
+            + PERCEPTRON_SEQUENCE_VALUE + " or " + PERCEPTRON_SEQUENCE_CLASS);
       }
     }
   }

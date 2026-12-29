@@ -54,6 +54,7 @@ public class PerceptronTrainer extends AbstractEventTrainer {
   private static final Logger logger = LoggerFactory.getLogger(PerceptronTrainer.class);
 
   public static final String PERCEPTRON_VALUE = "PERCEPTRON";
+  private static final String PERCEPTRON_CLASS = PerceptronTrainer.class.getName();
   public static final double TOLERANCE_DEFAULT = .00001;
 
   /** Number of unique events which occurred in the event set. */
@@ -114,8 +115,8 @@ public class PerceptronTrainer extends AbstractEventTrainer {
   /**
    * {@inheritDoc}
    *
-   * @throws IllegalArgumentException Thrown if the algorithm name is not equal to
-   *                                  {@link #PERCEPTRON_VALUE}.
+   * @throws IllegalArgumentException Thrown if the algorithm name is neither
+   *                                  {@link #PERCEPTRON_VALUE} nor the trainer class name.
    */
   @Override
   public void validate() {
@@ -123,8 +124,10 @@ public class PerceptronTrainer extends AbstractEventTrainer {
 
     String algorithmName = getAlgorithm();
     if (algorithmName != null) {
-      if (!PERCEPTRON_VALUE.equals(algorithmName)) {
-        throw new IllegalArgumentException("algorithmName must be PERCEPTRON");
+      if (!PERCEPTRON_VALUE.equals(algorithmName)
+          && !PERCEPTRON_CLASS.equals(algorithmName)) {
+        throw new IllegalArgumentException("algorithmName must be " + PERCEPTRON_VALUE
+            + " or " + PERCEPTRON_CLASS);
       }
     }
   }
