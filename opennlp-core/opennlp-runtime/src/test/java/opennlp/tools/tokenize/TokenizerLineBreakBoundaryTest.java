@@ -109,9 +109,9 @@ class TokenizerLineBreakBoundaryTest {
         boundary(UNICODE, true, ""),
         boundary(UNICODE, false, ""),
         Arguments.of(UNICODE, true, "\uD83D\uDE00 \r\n猫",
-            spans(0, 1, 1, 2, 3, 4, 4, 5, 5, 6), spans(0, 2, 3, 4, 4, 5, 5, 6)),
+            spans(0, 2, 3, 4, 4, 5, 5, 6), spans(0, 2, 3, 4, 4, 5, 5, 6)),
         Arguments.of(UNICODE, false, "\uD83D\uDE00 \r\n猫",
-            spans(0, 1, 1, 2, 5, 6), spans(0, 2, 5, 6)));
+            spans(0, 2, 5, 6), spans(0, 2, 5, 6)));
   }
 
   /**
@@ -164,9 +164,9 @@ class TokenizerLineBreakBoundaryTest {
         boundary(LEGACY, true, ""),
         boundary(LEGACY, false, ""),
         Arguments.of(LEGACY, true, "\uD83D\uDE00 \r\n猫",
-            spans(0, 1, 1, 2, 3, 4, 4, 5, 5, 6), spans(0, 2, 3, 4, 4, 5, 5, 6)),
+            spans(0, 2, 3, 4, 4, 5, 5, 6), spans(0, 2, 3, 4, 4, 5, 5, 6)),
         Arguments.of(LEGACY, false, "\uD83D\uDE00 \r\n猫",
-            spans(0, 1, 1, 2, 5, 6), spans(0, 2, 5, 6)));
+            spans(0, 2, 5, 6), spans(0, 2, 5, 6)));
   }
 
   /**

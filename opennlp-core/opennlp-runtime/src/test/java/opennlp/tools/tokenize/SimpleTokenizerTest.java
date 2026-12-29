@@ -27,6 +27,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import opennlp.tools.ResetWhitespaceMode;
+import opennlp.tools.util.Span;
 import opennlp.tools.util.WhitespaceMode;
 
 /**
@@ -243,5 +244,78 @@ public class SimpleTokenizerTest {
     Assertions.assertArrayEquals(legacyDropping, mTokenizer.tokenize(input));
     mTokenizer.setKeepNewLines(true);
     Assertions.assertArrayEquals(legacyKeeping, mTokenizer.tokenize(input));
+  }
+
+  /**
+   * A Han character outside the Basic Multilingual Plane is one letter, so it stays with the
+   * characters around it instead of being cut into its two UTF-16 units.
+   */
+  @Test
+  void testSupplementaryHanIsOneLetter() {
+    // U+20BB7, the variant of the first character of "Yoshinoya" (CJK Extension B).
+    final String yoshi = "\uD842\uDFB7";
+    final String text = "\u5409\u91CE\u5BB6 " + yoshi + "\u91CE\u5BB6\u3067\u98DF\u3079\u308B";
+
+    Assertions.assertArrayEquals(new String[] {"\u5409\u91CE\u5BB6",
+        yoshi + "\u91CE\u5BB6\u3067\u98DF\u3079\u308B"}, mTokenizer.tokenize(text));
+    Assertions.assertArrayEquals(new Span[] {new Span(0, 3), new Span(4, text.length())},
+        mTokenizer.tokenizePos(text));
+    Assertions.assertArrayEquals(new String[] {yoshi}, mTokenizer.tokenize(yoshi));
+  }
+
+  /**
+   * A supplementary letter or digit continues a word of its own class, as the same
+   * character in the Basic Multilingual Plane does.
+   */
+  @Test
+  void testSupplementaryLettersAndDigits() {
+    // U+1D400 MATHEMATICAL BOLD CAPITAL A (a letter) and U+1D7CE MATHEMATICAL BOLD DIGIT ZERO.
+    final String boldA = "\uD835\uDC00";
+    final String boldZero = "\uD835\uDFCE";
+
+    Assertions.assertArrayEquals(new String[] {boldA + "bc"}, mTokenizer.tokenize(boldA + "bc"));
+    Assertions.assertArrayEquals(new String[] {"x", boldZero + "1"},
+        mTokenizer.tokenize("x" + boldZero + "1"));
+  }
+
+  /**
+   * An emoji is a single symbol token, and a run of the same emoji stays together like
+   * a run of the same punctuation mark.
+   */
+  @Test
+  void testSupplementarySymbols() {
+    final String grinning = "\uD83D\uDE00";
+    final String beaming = "\uD83D\uDE01";
+
+    Assertions.assertArrayEquals(new String[] {"Hi", grinning, "there"},
+        mTokenizer.tokenize("Hi " + grinning + " there"));
+    Assertions.assertArrayEquals(new String[] {grinning + grinning},
+        mTokenizer.tokenize(grinning + grinning));
+    Assertions.assertArrayEquals(new String[] {grinning, beaming},
+        mTokenizer.tokenize(grinning + beaming));
+    Assertions.assertArrayEquals(new Span[] {new Span(0, 2), new Span(2, 4)},
+        mTokenizer.tokenizePos(grinning + beaming));
+  }
+
+  /**
+   * The offsets of retained line breaks stay in UTF-16 units after a supplementary character.
+   */
+  @Test
+  void testSupplementaryCharacterBeforeRetainedLineBreak() {
+    final SimpleTokenizer keeping = SimpleTokenizer.newInstance(true);
+    final String text = "\uD842\uDFB7\n\u91CE";
+
+    Assertions.assertArrayEquals(new Span[] {new Span(0, 2), new Span(2, 3), new Span(3, 4)},
+        keeping.tokenizePos(text));
+  }
+
+  /**
+   * An unpaired surrogate is not a letter, so it is a token of its own and cannot make
+   * the tokenizer fail.
+   */
+  @Test
+  void testUnpairedSurrogate() {
+    Assertions.assertArrayEquals(new String[] {"a", "\uD842", "b"}, mTokenizer.tokenize("a\uD842b"));
+    Assertions.assertArrayEquals(new String[] {"a", "\uDFB7", "b"}, mTokenizer.tokenize("a\uDFB7b"));
   }
 }
