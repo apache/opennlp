@@ -272,6 +272,13 @@ try (TextEmbedder embedder = providers.select(spec).create(spec)) {
 			is rejected with an <code>IllegalArgumentException</code>.
 		</para>
 		<para>
+			In an application server, place <code>opennlp-dl</code> and ONNX Runtime in the shared
+			library of the server, not in each application. A JVM loads a native library into one
+			class loader only: a second application that brings its own copy of ONNX Runtime fails
+			with an <code>UnsatisfiedLinkError</code>, and the library is not unloaded when an
+			application is undeployed.
+		</para>
+		<para>
 			The <code>onnx</code> provider spec has no device option, so an embedder created through
 			it runs on the CPU. A lower case setting in the options takes precedence over the
 			<code>lowerCase</code> argument. On a GPU, <code>embedAll</code> pads each batch to its
