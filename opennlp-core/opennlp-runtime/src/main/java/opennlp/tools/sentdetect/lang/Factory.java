@@ -45,6 +45,9 @@ public class Factory {
   /** Urdu: the full stop (U+06D4) and the question mark (U+061F), then {@code ! .} */
   public static final char[] urdEosCharacters = new char[] {'\u06D4', '\u061F', '!', '.'};
 
+  /** Arabic: the question mark (U+061F), then {@code . ! ?} */
+  public static final char[] arEosCharacters = new char[] {'\u061F', '.', '!', '?'};
+
   public EndOfSentenceScanner createEndOfSentenceScanner(String languageCode) {
 
     return new DefaultEndOfSentenceScanner(getEOSCharacters(languageCode));
@@ -84,6 +87,8 @@ public class Factory {
       return hinEosCharacters;
     } else if ("ur".equals(languageCode) || "urd".equals(languageCode)) {
       return urdEosCharacters;
+    } else if ("ar".equals(languageCode) || "ara".equals(languageCode)) {
+      return arEosCharacters;
     }
 
     return defaultEosCharacters;
