@@ -20,7 +20,6 @@ package opennlp.tools.util;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.SocketTimeoutException;
-import java.net.URI;
 import java.net.URL;
 import java.net.URLConnection;
 import java.net.URLStreamHandler;
@@ -232,21 +231,21 @@ public class DownloadUtilCacheIntegrityTest {
   void testIndexReadTimeoutUsesLocalCopy() throws Exception {
     final String modelName = "opennlp-en-ud-ewt-sentence-1.3-2.5.4.bin";
     final Path localIndex = tempDir.resolve("index.html");
-    final String cachedPage = "<a href='" + modelName + "'>Cached model</a>";
+    final String cachedPage = "<a href=\"" + modelName + "\">Cached model</a>";
     Files.writeString(localIndex, cachedPage, StandardCharsets.UTF_8);
 
     final String previousTimeout = System.getProperty(READ_TIMEOUT_PROPERTY);
     final CountDownLatch releaseBody = new CountDownLatch(1);
     // Resources close in reverse order, so the stalled handler is released before the
     // server closes.
-    try (ResourceInstallerHttpTest.StubServer server =
-        new ResourceInstallerHttpTest.StubServer();
+    try (StubHttpServer server =
+        new StubHttpServer();
         AutoCloseable release = releaseBody::countDown) {
       final String remoteName = "opennlp-de-ud-gsd-sentence-1.3-2.5.4.bin";
-      final byte[] remotePage = ("<a href='" + remoteName + "'>Remote model</a>\nx")
+      final byte[] remotePage = ("<a href=\"" + remoteName + "\">Remote model</a>\nx")
           .getBytes(StandardCharsets.UTF_8);
       server.route("/models/", out -> {
-        ResourceInstallerHttpTest.StubServer.head(out, "200 OK",
+        StubHttpServer.head(out, "200 OK",
             "Content-Length: " + remotePage.length, "");
         out.write(remotePage, 0, remotePage.length - 1);
         out.flush();
@@ -265,7 +264,7 @@ public class DownloadUtilCacheIntegrityTest {
       assertEquals(1, models.size());
       assertTrue(models.containsKey("en"), "Expected the cached index, not the incomplete remote index");
       assertEquals(server.uri("/models/" + modelName).toString(),
-          models.get("en").get(ModelType.SENTENCE_DETECTOR).toExternalForm());
+          models.get("en").get(ModelType.SENTENCE_DETECTOR));
       assertEquals(cachedPage, Files.readString(localIndex, StandardCharsets.UTF_8));
     } finally {
       restoreProperty(READ_TIMEOUT_PROPERTY, previousTimeout);
@@ -282,7 +281,7 @@ public class DownloadUtilCacheIntegrityTest {
     try {
       restoreProperty(CONNECT_TIMEOUT_PROPERTY, value);
       restoreProperty(READ_TIMEOUT_PROPERTY, value);
-      final URL indexUrl = URL.of(URI.create("http://localhost/models/"), new URLStreamHandler() {
+      final URL indexUrl = new URL(null, "http://localhost/models/", new URLStreamHandler() {
         @Override
         protected URLConnection openConnection(URL url) {
           return new URLConnection(url) {
@@ -327,16 +326,16 @@ public class DownloadUtilCacheIntegrityTest {
     final byte[] stalledBody = stallChecksum ? checksum : model;
     final CountDownLatch releaseBody = new CountDownLatch(1);
     final AtomicBoolean stallFirst = new AtomicBoolean(true);
-    try (ResourceInstallerHttpTest.StubServer server =
-        new ResourceInstallerHttpTest.StubServer()) {
-      server.route(modelPath, out -> ResourceInstallerHttpTest.StubServer.ok(out, model));
-      server.route(checksumPath, out -> ResourceInstallerHttpTest.StubServer.ok(out, checksum));
+    try (StubHttpServer server =
+        new StubHttpServer()) {
+      server.route(modelPath, out -> StubHttpServer.ok(out, model));
+      server.route(checksumPath, out -> StubHttpServer.ok(out, checksum));
       server.route(stalledPath, out -> {
         if (!stallFirst.getAndSet(false)) {
-          ResourceInstallerHttpTest.StubServer.ok(out, stalledBody);
+          StubHttpServer.ok(out, stalledBody);
           return;
         }
-        ResourceInstallerHttpTest.StubServer.head(out, "200 OK",
+        StubHttpServer.head(out, "200 OK",
             "Content-Length: " + stalledBody.length, "");
         out.write(stalledBody[0]);
         out.flush();
