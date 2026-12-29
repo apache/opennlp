@@ -89,4 +89,44 @@ public class SuffixFeatureGeneratorTest {
     Assertions.assertEquals("suf=is", features.get(1));
 
   }
+
+  /**
+   * A character outside the Basic Multilingual Plane is one character, so a suffix
+   * never starts between its two UTF-16 units.
+   */
+  @Test
+  void testSupplementaryCharacterIsOneCharacter() {
+    // U+20BB7, the variant of the first character of "Yoshinoya" (CJK Extension B).
+    final String yoshi = "\uD842\uDFB7";
+
+    new SuffixFeatureGenerator().createFeatures(features,
+        new String[] {"\u5BB6\u91CE" + yoshi}, 0, null);
+
+    Assertions.assertEquals(List.of("suf=" + yoshi, "suf=\u91CE" + yoshi,
+        "suf=\u5BB6\u91CE" + yoshi), features);
+  }
+
+  /**
+   * The configured length counts characters, not UTF-16 units.
+   */
+  @Test
+  void testSupplementaryCharactersCountTowardLength() {
+    final String yoshi = "\uD842\uDFB7";
+
+    new SuffixFeatureGenerator(2).createFeatures(features,
+        new String[] {"\u5BB6" + yoshi + yoshi}, 0, null);
+
+    Assertions.assertEquals(List.of("suf=" + yoshi, "suf=" + yoshi + yoshi), features);
+  }
+
+  /**
+   * An unpaired surrogate is kept as it is and does not make the generator fail.
+   */
+  @Test
+  void testUnpairedSurrogate() {
+    new SuffixFeatureGenerator().createFeatures(features,
+        new String[] {"a\uDFB7b"}, 0, null);
+
+    Assertions.assertEquals(List.of("suf=b", "suf=\uDFB7b", "suf=a\uDFB7b"), features);
+  }
 }

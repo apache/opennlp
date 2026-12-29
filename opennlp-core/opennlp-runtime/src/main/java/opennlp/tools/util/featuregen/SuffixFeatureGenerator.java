@@ -62,14 +62,38 @@ public class SuffixFeatureGenerator implements AdaptiveFeatureGenerator {
   }
   
   private String[] getSuffixes(String lex) {
-      
-    int suffixes = StrictMath.min(suffixLength, lex.length());
-      
+    int length = lex.length();
+
+    // Without a surrogate, every char is one character, so lengths count chars.
+    if (!containsSurrogate(lex)) {
+      int suffixes = StrictMath.min(suffixLength, length);
+      String[] suffs = new String[suffixes];
+      for (int li = 0; li < suffixes; li++) {
+        suffs[li] = lex.substring(length - li - 1);
+      }
+      return suffs;
+    }
+
+    int suffixes = StrictMath.min(suffixLength, lex.codePointCount(0, length));
     String[] suffs = new String[suffixes];
+    int start = length;
     for (int li = 0; li < suffixes; li++) {
-      suffs[li] = lex.substring(StrictMath.max(lex.length() - li - 1, 0));
+      start -= Character.charCount(lex.codePointBefore(start));
+      suffs[li] = lex.substring(start);
     }
     return suffs;
+  }
+
+  /**
+   * Returns whether {@code lex} contains a surrogate, paired or unpaired.
+   */
+  private static boolean containsSurrogate(String lex) {
+    for (int i = 0, length = lex.length(); i < length; i++) {
+      if (Character.isSurrogate(lex.charAt(i))) {
+        return true;
+      }
+    }
+    return false;
   }
   
 }
