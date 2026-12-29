@@ -18,9 +18,12 @@
 package opennlp.tools.ml.perceptron;
 
 import java.io.IOException;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import opennlp.tools.ml.EventTrainer;
@@ -32,6 +35,36 @@ import opennlp.tools.util.TrainingParameters;
 public class PerceptronTrainerTest {
 
   private static final String MESSAGE = "decrease must be in [0, 1)";
+
+  private static Stream<String> validAlgorithmNames() {
+    return Stream.of(PerceptronTrainer.PERCEPTRON_VALUE, PerceptronTrainer.class.getName());
+  }
+
+  @ParameterizedTest
+  @MethodSource("validAlgorithmNames")
+  void testValidateAcceptsAlgorithmNameAndClassName(String algorithmName) {
+    TrainingParameters trainParams = new TrainingParameters();
+    trainParams.put(TrainingParameters.ALGORITHM_PARAM, algorithmName);
+
+    PerceptronTrainer trainer = new PerceptronTrainer();
+    trainer.init(trainParams, null);
+
+    Assertions.assertDoesNotThrow(trainer::validate);
+  }
+
+  @Test
+  void testValidateRejectsUnknownAlgorithm() {
+    TrainingParameters trainParams = new TrainingParameters();
+    trainParams.put(TrainingParameters.ALGORITHM_PARAM, "UNKNOWN");
+
+    PerceptronTrainer trainer = new PerceptronTrainer();
+    trainer.init(trainParams, null);
+
+    IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class,
+        trainer::validate);
+    Assertions.assertEquals("algorithmName must be " + PerceptronTrainer.PERCEPTRON_VALUE
+        + " or " + PerceptronTrainer.class.getName(), e.getMessage());
+  }
 
   @ParameterizedTest
   @ValueSource(doubles = {-0.01, 1, 1.01, 6, 100, Double.NaN,
