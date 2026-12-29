@@ -57,7 +57,8 @@ public class POSSampleSequenceStream implements SequenceStream<POSSample> {
 
   @Override
   public Event[] updateContext(Sequence<POSSample> pss, AbstractModel model) {
-    POSTagger tagger = new POSTaggerME(new POSModel("x-unspecified", model, null, new POSTaggerFactory()));
+    POSModel posModel = new POSModel("x-unspecified", model, null, new POSTaggerFactory());
+    POSTagger tagger = new POSTaggerME(posModel, POSTagFormat.CUSTOM);
     String[] sentence = pss.getSource().getSentence();
     Object[] ac = pss.getSource().getAdditionalContext();
     String[] tags = tagger.tag(pss.getSource().getSentence());
