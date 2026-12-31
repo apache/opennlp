@@ -26,6 +26,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import opennlp.tools.util.CompatibilityMode;
 
@@ -164,10 +165,13 @@ public class FeatureGeneratorUtilTest {
     Assertions.assertEquals("ac", FeatureGeneratorUtil.tokenFeature("ПРИВЕТ"));
     Assertions.assertEquals("lc", FeatureGeneratorUtil.tokenFeature("αβγ"));
     Assertions.assertEquals("ic", FeatureGeneratorUtil.tokenFeature("Αβγ"));
-    for (String word : new String[] {"한국어", "مرحبا", "ไทย"}) {
-      Assertions.assertNotEquals("jah", FeatureGeneratorUtil.tokenFeature(word), word);
-      Assertions.assertNotEquals("jak", FeatureGeneratorUtil.tokenFeature(word), word);
-    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"한국어", "مرحبا", "ไทย"})
+  void testOtherScriptsAreNotKana(String word) {
+    Assertions.assertNotEquals("jah", FeatureGeneratorUtil.tokenFeature(word), word);
+    Assertions.assertNotEquals("jak", FeatureGeneratorUtil.tokenFeature(word), word);
   }
 
   @Test
@@ -184,4 +188,18 @@ public class FeatureGeneratorUtilTest {
     Assertions.assertEquals("2d", FeatureGeneratorUtil.tokenFeature("\uD835\uDFCE\uD835\uDFCF"));
   }
 
+  @ParameterizedTest
+  @CsvSource({
+      // DESERET CAPITAL LETTER LONG I (U+10400), one code point of two chars
+      "𐐀, sc",
+      // MATHEMATICAL BOLD CAPITAL A (U+1D400)
+      "𝐀, sc",
+      "𐐀𐐁, ac",
+      "A𐐀, ac",
+      "П, sc",
+      "𐐨, lc",
+      "𐐀𐐨, ic"})
+  void testSupplementaryCapitalLetters(String token, String feature) {
+    Assertions.assertEquals(feature, FeatureGeneratorUtil.tokenFeature(token));
+  }
 }

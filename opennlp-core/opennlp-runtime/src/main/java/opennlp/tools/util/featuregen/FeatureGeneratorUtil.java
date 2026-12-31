@@ -90,7 +90,7 @@ public class FeatureGeneratorUtil {
       }
     }
     else if (pattern.isAllCapitalLetter()) {
-      if (token.length() == 1) {
+      if (token.codePointCount(0, token.length()) == 1) {
         feat = "sc";
       }
       else {

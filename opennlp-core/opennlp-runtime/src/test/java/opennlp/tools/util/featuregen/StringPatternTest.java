@@ -19,6 +19,8 @@ package opennlp.tools.util.featuregen;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class StringPatternTest {
 
@@ -140,14 +142,13 @@ public class StringPatternTest {
     Assertions.assertFalse(StringPattern.recognize("---.1/,").containsLetters());
   }
 
-  @Test
-  void testHiraganaAndKatakanaFlagsAreJapaneseOnly() {
-    for (String word : new String[] {"привет", "Привет", "ПРИВЕТ", "αβγ", "한국어", "مرحبا", "ไทย"}) {
-      final StringPattern pattern = StringPattern.recognize(word);
-      Assertions.assertFalse(pattern.isAllHiragana(), word);
-      Assertions.assertFalse(pattern.isAllKatakana(), word);
-      Assertions.assertTrue(pattern.isAllLetter(), word);
-    }
+  @ParameterizedTest
+  @ValueSource(strings = {"привет", "Привет", "ПРИВЕТ", "αβγ", "한국어", "مرحبا", "ไทย"})
+  void testHiraganaAndKatakanaFlagsAreJapaneseOnly(String word) {
+    final StringPattern pattern = StringPattern.recognize(word);
+    Assertions.assertFalse(pattern.isAllHiragana(), word);
+    Assertions.assertFalse(pattern.isAllKatakana(), word);
+    Assertions.assertTrue(pattern.isAllLetter(), word);
   }
 
   @Test
