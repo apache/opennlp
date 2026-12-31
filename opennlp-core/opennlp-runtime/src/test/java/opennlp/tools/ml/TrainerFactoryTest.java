@@ -91,7 +91,7 @@ public class TrainerFactoryTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"xyz", "", " ", "maxent"})
+  @ValueSource(strings = {"xyz", "", " ", "\u00A0", "maxent"})
   void testUnknownTrainer(String algorithm) {
     mlParams.put(Parameters.ALGORITHM_PARAM, algorithm);
     Assertions.assertNull(TrainerFactory.getTrainerType(mlParams));

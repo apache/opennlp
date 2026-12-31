@@ -26,6 +26,7 @@ import opennlp.tools.ml.model.AbstractModelWriter;
 import opennlp.tools.ml.model.DataReader;
 import opennlp.tools.ml.model.ModelFormat;
 import opennlp.tools.ml.model.ModelFormatProvider;
+import opennlp.tools.util.ParamChecks;
 import opennlp.tools.util.ext.ProviderSpec;
 
 /**
@@ -49,11 +50,14 @@ public final class PerceptronModelFormatProvider implements ModelFormatProvider 
     return new ModelFormat() {
       @Override
       public AbstractModelReader createReader(DataReader dataReader) {
+        ParamChecks.requireNonNullArg(dataReader, "dataReader");
         return new PerceptronModelReader(dataReader);
       }
 
       @Override
       public AbstractModelWriter createWriter(AbstractModel model, DataOutputStream out) {
+        ParamChecks.requireNonNullArg(model, "model");
+        ParamChecks.requireNonNullArg(out, "out");
         return new BinaryPerceptronModelWriter(model, out);
       }
     };

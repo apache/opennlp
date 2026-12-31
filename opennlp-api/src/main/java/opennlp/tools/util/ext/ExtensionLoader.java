@@ -219,7 +219,7 @@ public class ExtensionLoader {
     ParamChecks.requireNonNullArg(type, "type");
     ParamChecks.requireNonNullArg(nameOrClass, "nameOrClass");
 
-    if (!nameOrClass.isBlank()) {
+    if (!StringUtil.isUnicodeBlank(nameOrClass)) {
       final Optional<P> provider = Providers.of(spi).byName(nameOrClass);
       if (provider.isPresent()) {
         final Object created;

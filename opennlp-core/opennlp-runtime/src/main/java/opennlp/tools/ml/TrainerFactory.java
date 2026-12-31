@@ -22,6 +22,7 @@ import java.util.Map;
 import opennlp.tools.commons.Trainer;
 import opennlp.tools.monitoring.DefaultTrainingProgressMonitor;
 import opennlp.tools.util.Parameters;
+import opennlp.tools.util.StringUtil;
 import opennlp.tools.util.TrainingConfiguration;
 import opennlp.tools.util.TrainingParameters;
 import opennlp.tools.util.ext.AmbiguousProviderException;
@@ -66,7 +67,7 @@ public class TrainerFactory {
     }
 
     // Providers.byName rejects a blank name, and no class has one.
-    if (algorithmValue.isBlank()) {
+    if (StringUtil.isUnicodeBlank(algorithmValue)) {
       return null;
     }
     final Providers<EventTrainerProvider> eventTrainers = Providers.of(EventTrainerProvider.class);
@@ -242,19 +243,24 @@ public class TrainerFactory {
   /**
    * Creates the trainer of {@code algorithm} through a provider of {@code spi} or by class name.
    * An {@link AlgorithmType} name that no provider has and that is not disabled denotes the
-   * trainer class of that type, if that class is of the given {@code type}.
+   * trainer class of that type, if that class is of the given {@code type}. The providers are
+   * looked up a second time only if the first attempt fails.
    */
   private static <T, P extends Provider<? extends T>> T instantiate(Class<P> spi, Class<T> type,
                                                                     String algorithm) {
-    final String className = trainerClassName(algorithm);
-    if (!className.equals(algorithm)) {
-      final Providers<P> providers = Providers.of(spi);
-      if (providers.byName(algorithm).isEmpty() && !providers.isDisabled(algorithm)
-          && isOfType(type, className)) {
-        return ExtensionLoader.instantiateExtension(type, className);
+    try {
+      return ExtensionLoader.instantiateExtension(spi, type, algorithm);
+    } catch (ExtensionNotLoadedException e) {
+      final String className = trainerClassName(algorithm);
+      if (!className.equals(algorithm)) {
+        final Providers<P> providers = Providers.of(spi);
+        if (providers.byName(algorithm).isEmpty() && !providers.isDisabled(algorithm)
+            && isOfType(type, className)) {
+          return ExtensionLoader.instantiateExtension(type, className);
+        }
       }
+      throw e;
     }
-    return ExtensionLoader.instantiateExtension(spi, type, algorithm);
   }
 
   private static boolean isOfType(Class<?> type, String className) {

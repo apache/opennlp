@@ -30,6 +30,7 @@ public interface ModelFormat {
   /**
    * @param dataReader The source of the model. Must not be {@code null}.
    * @return A new reader of the model. Never {@code null}.
+   * @throws IllegalArgumentException Thrown if {@code dataReader} is {@code null}.
    */
   AbstractModelReader createReader(DataReader dataReader);
 
@@ -37,6 +38,7 @@ public interface ModelFormat {
    * @param model The model to write. Must not be {@code null}.
    * @param out The target of the model. Must not be {@code null}.
    * @return A new writer of {@code model} to {@code out}. Never {@code null}.
+   * @throws IllegalArgumentException Thrown if an argument is {@code null}.
    */
   AbstractModelWriter createWriter(AbstractModel model, DataOutputStream out);
 }

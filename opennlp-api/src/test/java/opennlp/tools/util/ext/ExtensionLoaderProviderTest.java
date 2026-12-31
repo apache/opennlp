@@ -69,6 +69,12 @@ class ExtensionLoaderProviderTest {
   }
 
   @Test
+  void testUnicodeBlankNameIsNotLoaded() {
+    assertThrows(ExtensionNotLoadedException.class,
+        () -> ExtensionLoader.instantiateExtension(GreeterProvider.class, Greeter.class, "\u00A0"));
+  }
+
+  @Test
   void testFailureOfTheProviderIsWrapped() {
     final ExtensionNotLoadedException e = assertThrows(ExtensionNotLoadedException.class,
         () -> ExtensionLoader.instantiateExtension(GreeterProvider.class, Greeter.class,

@@ -18,7 +18,9 @@
 package opennlp.tools.ml;
 
 import java.io.ByteArrayInputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.Map;
 
 import org.junit.jupiter.api.Assertions;
@@ -28,6 +30,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import opennlp.tools.ml.maxent.GISTrainerProvider;
 import opennlp.tools.ml.model.BinaryFileDataReader;
+import opennlp.tools.ml.model.ModelFormat;
 import opennlp.tools.ml.model.ModelFormatProvider;
 import opennlp.tools.ml.perceptron.SimplePerceptronSequenceTrainer;
 import opennlp.tools.util.ext.ProviderSpec;
@@ -53,6 +56,18 @@ public class TrainerProvidersTest {
         .create(ProviderSpec.empty())
         .createReader(new BinaryFileDataReader(new ByteArrayInputStream(new byte[0])))
         .getClass().getName());
+  }
+
+  @ParameterizedTest
+  @EnumSource(value = AlgorithmType.class, names = "PERCEPTRON_SEQUENCE",
+      mode = EnumSource.Mode.EXCLUDE)
+  void testModelFormatRejectsNullArguments(AlgorithmType type) {
+    final ModelFormat format = Providers.of(ModelFormatProvider.class)
+        .byName(type.getAlgorithmType()).orElseThrow()
+        .create(ProviderSpec.empty());
+    Assertions.assertThrows(IllegalArgumentException.class, () -> format.createReader(null));
+    Assertions.assertThrows(IllegalArgumentException.class,
+        () -> format.createWriter(null, new DataOutputStream(OutputStream.nullOutputStream())));
   }
 
   @Test
