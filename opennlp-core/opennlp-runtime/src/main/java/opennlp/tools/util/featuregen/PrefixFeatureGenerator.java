@@ -62,36 +62,13 @@ public class PrefixFeatureGenerator implements AdaptiveFeatureGenerator {
   }
   
   private String[] getPrefixes(String lex) {
-    // Without a surrogate, every char is one character, so lengths count chars.
-    if (!containsSurrogate(lex)) {
-      int prefixes = StrictMath.min(prefixLength, lex.length());
-      String[] prefs = new String[prefixes];
-      for (int li = 0; li < prefixes; li++) {
-        prefs[li] = lex.substring(0, li + 1);
-      }
-      return prefs;
-    }
-
-    int length = lex.length();
-    int prefixes = StrictMath.min(prefixLength, lex.codePointCount(0, length));
+    int prefixes = StrictMath.min(prefixLength, lex.codePointCount(0, lex.length()));
     String[] prefs = new String[prefixes];
     int end = 0;
     for (int li = 0; li < prefixes; li++) {
-      end += Character.charCount(lex.codePointAt(end));
+      end = lex.offsetByCodePoints(end, 1);
       prefs[li] = lex.substring(0, end);
     }
     return prefs;
-  }
-
-  /**
-   * Returns whether {@code lex} contains a surrogate, paired or unpaired.
-   */
-  private static boolean containsSurrogate(String lex) {
-    for (int i = 0, length = lex.length(); i < length; i++) {
-      if (Character.isSurrogate(lex.charAt(i))) {
-        return true;
-      }
-    }
-    return false;
   }
 }
