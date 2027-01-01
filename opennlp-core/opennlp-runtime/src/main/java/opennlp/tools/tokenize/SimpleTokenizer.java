@@ -25,7 +25,8 @@ import opennlp.tools.util.StringUtil;
 
 /**
  * A basic {@link Tokenizer} implementation which performs tokenization
- * using character classes.
+ * using character classes. A combining mark stays in the token of the character before it.
+ * At the start of the text and after whitespace it starts a new token.
  * <p>
  * To obtain an instance of this tokenizer use the static final
  * {@link #INSTANCE} field. Use {@link #newInstance(boolean)} for a tokenizer with a
@@ -94,6 +95,10 @@ public class SimpleTokenizer extends AbstractTokenizer {
     for (int ci = 0; ci < sl; ci += width) {
       final int c = s.codePointAt(ci);
       width = Character.charCount(c);
+      // A mark extends the open token, whatever its class. Without an open token it starts one.
+      if (state != CharacterEnum.WHITESPACE && isMark(c)) {
+        continue;
+      }
       if (StringUtil.isWhitespace(c)) {
         charType = CharacterEnum.WHITESPACE;
       }
@@ -129,6 +134,13 @@ public class SimpleTokenizer extends AbstractTokenizer {
       tokens.add(new Span(start, sl));
     }
     return tokens.toArray(new Span[0]);
+  }
+
+  private static boolean isMark(int codePoint) {
+    final int type = Character.getType(codePoint);
+    return type == Character.NON_SPACING_MARK
+        || type == Character.COMBINING_SPACING_MARK
+        || type == Character.ENCLOSING_MARK;
   }
 
 }

@@ -318,4 +318,58 @@ public class SimpleTokenizerTest {
     Assertions.assertArrayEquals(new String[] {"a", "\uD842", "b"}, mTokenizer.tokenize("a\uD842b"));
     Assertions.assertArrayEquals(new String[] {"a", "\uDFB7", "b"}, mTokenizer.tokenize("a\uDFB7b"));
   }
+
+  static Stream<Arguments> combiningMarks() {
+    return Stream.of(
+        // Latin letters with one mark, a mark at the end of a word, and two marks
+        Arguments.of("Mu\u0308ller", new String[] {"Mu\u0308ller"}),
+        Arguments.of("cafe\u0301 au", new String[] {"cafe\u0301", "au"}),
+        Arguments.of("a\u0323\u0302b", new String[] {"a\u0323\u0302b"}),
+        // Hindi with a virama, Thai with a tone mark
+        Arguments.of("\u0939\u093F\u0928\u094D\u0926\u0940",
+            new String[] {"\u0939\u093F\u0928\u094D\u0926\u0940"}),
+        Arguments.of("\u0E19\u0E49\u0E33", new String[] {"\u0E19\u0E49\u0E33"}),
+        // Digits with an enclosing mark and with a mark that is alphabetic (U+0345)
+        Arguments.of("12\u20E33", new String[] {"12\u20E33"}),
+        Arguments.of("1\u0345", new String[] {"1\u0345"}),
+        // Symbols, and an emoji with a variation selector
+        Arguments.of("=\u0338x", new String[] {"=\u0338", "x"}),
+        Arguments.of("\u2764\uFE0F\u2764\uFE0F", new String[] {"\u2764\uFE0F\u2764\uFE0F"}),
+        // Marks without a character to belong to
+        Arguments.of("\u0301\u0302", new String[] {"\u0301\u0302"}),
+        Arguments.of("\u0301a", new String[] {"\u0301", "a"}),
+        Arguments.of("a \u0301b", new String[] {"a", "\u0301", "b"}));
+  }
+
+  /**
+   * A combining mark stays in the token of the character before it. At the start of the text
+   * and after whitespace there is no such character, so the mark starts a token.
+   *
+   * @param text The text to tokenize.
+   * @param expected The expected tokens.
+   */
+  @ParameterizedTest
+  @MethodSource("combiningMarks")
+  void testCombiningMarks(String text, String[] expected) {
+    Assertions.assertArrayEquals(expected, mTokenizer.tokenize(text));
+  }
+
+  /**
+   * The offsets stay in UTF-16 units after a supplementary combining mark.
+   */
+  @Test
+  void testSupplementaryCombiningMark() {
+    // U+1D165 MUSICAL SYMBOL COMBINING STEM
+    Assertions.assertArrayEquals(new Span[] {new Span(0, 4), new Span(5, 6)},
+        mTokenizer.tokenizePos("a\uD834\uDD65b c"));
+  }
+
+  /**
+   * A combining mark does not join a retained line break.
+   */
+  @Test
+  void testCombiningMarkAfterRetainedLineBreak() {
+    Assertions.assertArrayEquals(new String[] {"a", "\n", "\u0301", "b"},
+        SimpleTokenizer.newInstance(true).tokenize("a\n\u0301b"));
+  }
 }
