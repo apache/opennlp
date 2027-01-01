@@ -17,21 +17,28 @@
 
 package opennlp.tools.ml;
 
-import java.lang.reflect.Constructor;
-import java.util.HashMap;
 import java.util.Map;
 
 import opennlp.tools.commons.Trainer;
 import opennlp.tools.monitoring.DefaultTrainingProgressMonitor;
 import opennlp.tools.util.Parameters;
+import opennlp.tools.util.StringUtil;
 import opennlp.tools.util.TrainingConfiguration;
 import opennlp.tools.util.TrainingParameters;
+import opennlp.tools.util.ext.AmbiguousProviderException;
 import opennlp.tools.util.ext.ExtensionLoader;
 import opennlp.tools.util.ext.ExtensionNotLoadedException;
+import opennlp.tools.util.ext.Provider;
+import opennlp.tools.util.ext.Providers;
 
 /**
  * A factory to initialize {@link Trainer} instances depending on a trainer type
  * configured via {@link Parameters}.
+ * <p>
+ * The {@link Parameters#ALGORITHM_PARAM} value names a provider of {@link EventTrainerProvider},
+ * {@link EventModelSequenceTrainerProvider} or {@link SequenceTrainerProvider}, or the class of a
+ * trainer in a package allowed by the {@link ExtensionLoader}. If no provider has an
+ * {@link AlgorithmType} name and the name is not disabled, the trainer class of that type is used.
  */
 public class TrainerFactory {
 
@@ -41,35 +48,14 @@ public class TrainerFactory {
     SEQUENCE_TRAINER
   }
 
-  // built-in trainers
-  private static final Map<String, Class<? extends Trainer<TrainingParameters>>> BUILTIN_TRAINERS;
-
-  /*
-   * Initialize the built-in trainers
-   */
-  static {
-    BUILTIN_TRAINERS = new HashMap<>();
-
-    for (AlgorithmType tat : AlgorithmType.values()) {
-      final String clazz = tat.getTrainerClazz();
-      try {
-        final Class<? extends Trainer<TrainingParameters>> c
-            = (Class<? extends Trainer<TrainingParameters>>) Class.forName(clazz);
-        BUILTIN_TRAINERS.put(tat.getAlgorithmType(), c);
-      } catch (ClassNotFoundException ignored) {
-        // Try to load all available trainers.
-        // Ignore the ones that are not available on the classpath.
-      }
-    }
-
-  }
-
   /**
    * Determines the {@link TrainerType} based on the
    * {@link Parameters#ALGORITHM_PARAM} value.
    *
    * @param trainParams - A mapping of {@link Parameters training parameters}.
    * @return The {@link TrainerType} or {@code null} if the type couldn't be determined.
+   * @throws AmbiguousProviderException Thrown if several providers of that name have the highest
+   *         priority.
    */
   public static TrainerType getTrainerType(Parameters trainParams) {
 
@@ -80,10 +66,34 @@ public class TrainerFactory {
       return TrainerType.EVENT_MODEL_TRAINER;
     }
 
-    Class<? extends Trainer<TrainingParameters>> trainerClass = BUILTIN_TRAINERS.get(algorithmValue);
+    // Providers.byName rejects a blank name, and no class has one.
+    if (StringUtil.isUnicodeBlank(algorithmValue)) {
+      return null;
+    }
+    final Providers<EventTrainerProvider> eventTrainers = Providers.of(EventTrainerProvider.class);
+    if (eventTrainers.byName(algorithmValue).isPresent()) {
+      return TrainerType.EVENT_MODEL_TRAINER;
+    }
+    final Providers<EventModelSequenceTrainerProvider> eventModelSequenceTrainers =
+        Providers.of(EventModelSequenceTrainerProvider.class);
+    if (eventModelSequenceTrainers.byName(algorithmValue).isPresent()) {
+      return TrainerType.EVENT_MODEL_SEQUENCE_TRAINER;
+    }
+    final Providers<SequenceTrainerProvider> sequenceTrainers =
+        Providers.of(SequenceTrainerProvider.class);
+    if (sequenceTrainers.byName(algorithmValue).isPresent()) {
+      return TrainerType.SEQUENCE_TRAINER;
+    }
 
-    if (trainerClass != null) {
-
+    String className = algorithmValue;
+    if (!eventTrainers.isDisabled(algorithmValue)
+        && !eventModelSequenceTrainers.isDisabled(algorithmValue)
+        && !sequenceTrainers.isDisabled(algorithmValue)) {
+      className = trainerClassName(algorithmValue);
+    }
+    try {
+      final Class<? extends Trainer> trainerClass =
+          ExtensionLoader.loadExtensionClass(Trainer.class, className);
       if (EventTrainer.class.isAssignableFrom(trainerClass)) {
         return TrainerType.EVENT_MODEL_TRAINER;
       } else if (EventModelSequenceTrainer.class.isAssignableFrom(trainerClass)) {
@@ -91,29 +101,8 @@ public class TrainerFactory {
       } else if (SequenceTrainer.class.isAssignableFrom(trainerClass)) {
         return TrainerType.SEQUENCE_TRAINER;
       }
-    }
-
-    // Try to load the different trainers, and return the type on success
-
-    try {
-      ExtensionLoader.instantiateExtension(EventTrainer.class, algorithmValue);
-      return TrainerType.EVENT_MODEL_TRAINER;
-    } catch (ExtensionNotLoadedException ignored) {
-      // this is ignored
-    }
-
-    try {
-      ExtensionLoader.instantiateExtension(EventModelSequenceTrainer.class, algorithmValue);
-      return TrainerType.EVENT_MODEL_SEQUENCE_TRAINER;
-    } catch (ExtensionNotLoadedException ignored) {
-      // this is ignored
-    }
-
-    try {
-      ExtensionLoader.instantiateExtension(SequenceTrainer.class, algorithmValue);
-      return TrainerType.SEQUENCE_TRAINER;
-    } catch (ExtensionNotLoadedException ignored) {
-      // this is ignored
+    } catch (ExtensionNotLoadedException | ClassNotFoundException ignored) {
+      // neither a provider name nor a trainer class
     }
 
     return null;
@@ -129,18 +118,17 @@ public class TrainerFactory {
    *                    the {@link SequenceTrainer}.
    * @return A valid {@link SequenceTrainer} for the configured {@code trainParams}.
    * @throws IllegalArgumentException Thrown if the trainer type could not be determined.
+   * @throws ExtensionNotLoadedException Thrown if no provider of the kind has the name and the
+   *         class cannot be loaded.
    */
   public static SequenceTrainer<TrainingParameters> getSequenceModelTrainer(
       TrainingParameters trainParams, Map<String, String> reportMap) {
     String trainerType = trainParams.getStringParameter(Parameters.ALGORITHM_PARAM, null);
 
     if (trainerType != null) {
-      final SequenceTrainer<TrainingParameters> trainer;
-      if (BUILTIN_TRAINERS.containsKey(trainerType)) {
-        trainer = TrainerFactory.createBuiltinTrainer(BUILTIN_TRAINERS.get(trainerType));
-      } else {
-        trainer = ExtensionLoader.instantiateExtension(SequenceTrainer.class, trainerType);
-      }
+      @SuppressWarnings("unchecked")
+      final SequenceTrainer<TrainingParameters> trainer =
+          instantiate(SequenceTrainerProvider.class, SequenceTrainer.class, trainerType);
       trainer.init(trainParams, reportMap);
       return trainer;
     } else {
@@ -158,18 +146,18 @@ public class TrainerFactory {
    *                    the {@link EventModelSequenceTrainer}.
    * @return A valid {@link EventModelSequenceTrainer} for the configured {@code trainParams}.
    * @throws IllegalArgumentException Thrown if the trainer type could not be determined.
+   * @throws ExtensionNotLoadedException Thrown if no provider of the kind has the name and the
+   *         class cannot be loaded.
    */
   public static <T> EventModelSequenceTrainer<T, TrainingParameters> getEventModelSequenceTrainer(
       TrainingParameters trainParams, Map<String, String> reportMap) {
     String trainerType = trainParams.getStringParameter(Parameters.ALGORITHM_PARAM, null);
 
     if (trainerType != null) {
-      final EventModelSequenceTrainer<T, TrainingParameters> trainer;
-      if (BUILTIN_TRAINERS.containsKey(trainerType)) {
-        trainer = TrainerFactory.createBuiltinTrainer(BUILTIN_TRAINERS.get(trainerType));
-      } else {
-        trainer = ExtensionLoader.instantiateExtension(EventModelSequenceTrainer.class, trainerType);
-      }
+      @SuppressWarnings("unchecked")
+      final EventModelSequenceTrainer<T, TrainingParameters> trainer =
+          instantiate(EventModelSequenceTrainerProvider.class, EventModelSequenceTrainer.class,
+              trainerType);
       trainer.init(trainParams, reportMap);
       return trainer;
     } else {
@@ -200,6 +188,8 @@ public class TrainerFactory {
    *                    the {@link EventTrainer}.
    * @param config      The {@link TrainingConfiguration} to be used.
    * @return A valid {@link EventTrainer} for the configured {@code trainParams}.
+   * @throws ExtensionNotLoadedException Thrown if no provider of the kind has the name and the
+   *         class cannot be loaded.
    */
   public static EventTrainer<TrainingParameters> getEventTrainer(
       TrainingParameters trainParams, Map<String, String> reportMap, TrainingConfiguration config) {
@@ -208,12 +198,9 @@ public class TrainerFactory {
     String trainerType = trainParams.getStringParameter(
         Parameters.ALGORITHM_PARAM, Parameters.ALGORITHM_DEFAULT_VALUE);
 
-    final EventTrainer<TrainingParameters> trainer;
-    if (BUILTIN_TRAINERS.containsKey(trainerType)) {
-      trainer = TrainerFactory.createBuiltinTrainer(BUILTIN_TRAINERS.get(trainerType));
-    } else {
-      trainer = ExtensionLoader.instantiateExtension(EventTrainer.class, trainerType);
-    }
+    @SuppressWarnings("unchecked")
+    final EventTrainer<TrainingParameters> trainer =
+        instantiate(EventTrainerProvider.class, EventTrainer.class, trainerType);
     trainer.init(trainParams, reportMap, config);
     return trainer;
   }
@@ -221,6 +208,8 @@ public class TrainerFactory {
   /**
    * @param trainParams The {@link Parameters} to validate. Must not be {@code null}.
    * @return {@code true} if the {@code trainParams} could be validated, {@code false} otherwise.
+   * @throws AmbiguousProviderException Thrown if several providers of that name have the highest
+   *         priority.
    */
   public static boolean isValid(Parameters trainParams) {
 
@@ -229,8 +218,7 @@ public class TrainerFactory {
         null);
 
     // If a trainer type can be determined, then the trainer is valid!
-    if (algorithmName != null &&
-        !(BUILTIN_TRAINERS.containsKey(algorithmName) || getTrainerType(trainParams) != null)) {
+    if (algorithmName != null && getTrainerType(trainParams) == null) {
       return false;
     }
 
@@ -252,20 +240,47 @@ public class TrainerFactory {
     return true;
   }
 
-  @SuppressWarnings("unchecked")
-  private static <P extends Parameters, T extends Trainer<P>> T createBuiltinTrainer(
-      Class<? extends Trainer<P>> trainerClass) {
-    Trainer<P> theTrainer = null;
-    if (trainerClass != null) {
-      try {
-        Constructor<? extends Trainer<P>> c = trainerClass.getConstructor();
-        theTrainer = c.newInstance();
-      } catch (Exception e) {
-        String msg = "Could not instantiate the " + trainerClass.getCanonicalName()
-            + ". The initialization threw an exception.";
-        throw new IllegalArgumentException(msg, e);
+  /**
+   * Creates the trainer of {@code algorithm} through a provider of {@code spi} or by class name.
+   * An {@link AlgorithmType} name that no provider has and that is not disabled denotes the
+   * trainer class of that type, if that class is of the given {@code type}. The providers are
+   * looked up a second time only if the first attempt fails.
+   */
+  private static <T, P extends Provider<? extends T>> T instantiate(Class<P> spi, Class<T> type,
+                                                                    String algorithm) {
+    try {
+      return ExtensionLoader.instantiateExtension(spi, type, algorithm);
+    } catch (ExtensionNotLoadedException e) {
+      final String className = trainerClassName(algorithm);
+      if (!className.equals(algorithm)) {
+        final Providers<P> providers = Providers.of(spi);
+        if (providers.byName(algorithm).isEmpty() && !providers.isDisabled(algorithm)
+            && isOfType(type, className)) {
+          return ExtensionLoader.instantiateExtension(type, className);
+        }
+      }
+      throw e;
+    }
+  }
+
+  private static boolean isOfType(Class<?> type, String className) {
+    try {
+      return type.isAssignableFrom(ExtensionLoader.loadExtensionClass(Trainer.class, className));
+    } catch (ExtensionNotLoadedException | ClassNotFoundException e) {
+      return false;
+    }
+  }
+
+  /**
+   * @return The trainer class name of the {@link AlgorithmType} named {@code algorithm}, or
+   *         {@code algorithm} if no type has that name.
+   */
+  private static String trainerClassName(String algorithm) {
+    for (AlgorithmType type : AlgorithmType.values()) {
+      if (type.getAlgorithmType().equals(algorithm)) {
+        return type.getTrainerClazz();
       }
     }
-    return (T) theTrainer;
+    return algorithm;
   }
 }

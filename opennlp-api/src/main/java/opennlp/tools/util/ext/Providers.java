@@ -400,6 +400,21 @@ public final class Providers<P extends Provider<?>> {
   }
 
   /**
+   * Tells whether the key from {@link #disabledKey()} lists a provider name or class name.
+   *
+   * @param name The case-sensitive provider name or class name. Must not be {@code null} or
+   *             blank.
+   * @return {@code true} if {@code name} is disabled, {@code false} otherwise.
+   * @throws IllegalArgumentException Thrown if {@code name} is {@code null} or blank.
+   * @throws ProviderResolutionException Thrown if the configuration cannot be read.
+   * @since 3.1.0
+   */
+  public boolean isDisabled(final String name) {
+    ParamChecks.requireNonBlank(name, "name");
+    return disabledNames().contains(name);
+  }
+
+  /**
    * Lists the available {@link Provider providers} that support a {@link ProviderSpec spec},
    * without the disabled ones. The key from
    * {@link #configurationKey()} is not applied.

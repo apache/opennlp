@@ -36,7 +36,10 @@ the required interface and have a public no-argument constructor.
     whose fully-qualified name starts with a registered package prefix are permitted.
     The default prefix is <code>opennlp.</code>, covering all built-in factories and serializers.
     The same check applies to the model reader and writer classes that
-    <code>GenericModelReader</code> and <code>GenericModelWriter</code> load for a model type.
+    <code>GenericModelReader</code> and <code>GenericModelWriter</code> load for a model type
+    when no <code>ModelFormatProvider</code> of its algorithm is installed, and to a trainer class
+    named by the <code>Algorithm</code> training parameter. A trainer registered as a provider
+    needs no allowed package, see <xref linkend="tools.ml.trainer-providers"/>.
     </para>
     <para>
     To use a custom class outside <code>opennlp.</code>, register its package before loading

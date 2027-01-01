@@ -23,10 +23,17 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.lang.reflect.InvocationTargetException;
+import java.util.Optional;
 import java.util.zip.GZIPOutputStream;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import opennlp.tools.ml.AlgorithmType;
 import opennlp.tools.util.ext.ExtensionLoader;
+import opennlp.tools.util.ext.ProviderResolutionException;
+import opennlp.tools.util.ext.ProviderSpec;
+import opennlp.tools.util.ext.Providers;
 
 /**
  * An generic {@link AbstractModelWriter} implementation.
@@ -34,6 +41,8 @@ import opennlp.tools.util.ext.ExtensionLoader;
  * @see AbstractModelWriter
  */
 public class GenericModelWriter extends AbstractModelWriter {
+
+  private static final Logger logger = LoggerFactory.getLogger(GenericModelWriter.class);
 
   private AbstractModelWriter delegateWriter;
 
@@ -76,9 +85,9 @@ public class GenericModelWriter extends AbstractModelWriter {
   }
 
   /**
-   * Creates the delegate writer for the given {@link AlgorithmType}. The writer class is
-   * resolved via {@link ExtensionLoader#loadExtensionClass(Class, String)}, so it has to
-   * reside in a package permitted by the {@link ExtensionLoader}.
+   * Creates the delegate writer for the given {@link AlgorithmType} through the
+   * {@link ModelFormatProvider} named after the type or, if none resolves, from the writer class
+   * of the type, which has to reside in a package permitted by the {@link ExtensionLoader}.
    *
    * @param type The {@link AlgorithmType} to create a writer for.
    * @param model The {@link AbstractModel model} to write out.
@@ -90,6 +99,10 @@ public class GenericModelWriter extends AbstractModelWriter {
    *         instantiated.
    */
   private AbstractModelWriter fromType(AlgorithmType type, AbstractModel model, DataOutputStream dos) {
+    final Optional<ModelFormatProvider> format = format(type);
+    if (format.isPresent()) {
+      return format.get().create(ProviderSpec.empty()).createWriter(model, dos);
+    }
     try {
       final Class<? extends AbstractModelWriter> writerClass =
           ExtensionLoader.loadExtensionClass(AbstractModelWriter.class, type.getWriterClazz());
@@ -129,5 +142,18 @@ public class GenericModelWriter extends AbstractModelWriter {
   @Override
   public void writeUTF(String s) throws IOException {
     delegateWriter.writeUTF(s);
+  }
+
+  /**
+   * @return The {@link ModelFormatProvider} named after {@code type}, or {@link Optional#empty()}
+   *         if none resolves, including when the providers are ambiguous or cannot be looked up.
+   */
+  private Optional<ModelFormatProvider> format(AlgorithmType type) {
+    try {
+      return Providers.of(ModelFormatProvider.class).byName(type.getAlgorithmType());
+    } catch (ProviderResolutionException e) {
+      logger.warn("Using the writer class of {}: {}", type, e.getMessage());
+      return Optional.empty();
+    }
   }
 }

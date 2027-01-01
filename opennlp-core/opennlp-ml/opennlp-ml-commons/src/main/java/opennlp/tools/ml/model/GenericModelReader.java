@@ -20,9 +20,16 @@ package opennlp.tools.ml.model;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
+import java.util.Optional;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import opennlp.tools.ml.AlgorithmType;
 import opennlp.tools.util.ext.ExtensionLoader;
+import opennlp.tools.util.ext.ProviderResolutionException;
+import opennlp.tools.util.ext.ProviderSpec;
+import opennlp.tools.util.ext.Providers;
 
 /**
  * An generic {@link AbstractModelReader} implementation.
@@ -30,6 +37,8 @@ import opennlp.tools.util.ext.ExtensionLoader;
  * @see AbstractModelReader
  */
 public class GenericModelReader extends AbstractModelReader {
+
+  private static final Logger logger = LoggerFactory.getLogger(GenericModelReader.class);
 
   private AbstractModelReader delegateModelReader;
 
@@ -58,9 +67,9 @@ public class GenericModelReader extends AbstractModelReader {
   }
 
   /**
-   * Creates the delegate reader for the given {@link AlgorithmType}. The reader class is
-   * resolved via {@link ExtensionLoader#loadExtensionClass(Class, String)}, so it has to
-   * reside in a package permitted by the {@link ExtensionLoader}.
+   * Creates the delegate reader for the given {@link AlgorithmType} through the
+   * {@link ModelFormatProvider} named after the type or, if none resolves, from the reader class
+   * of the type, which has to reside in a package permitted by the {@link ExtensionLoader}.
    *
    * @param type The {@link AlgorithmType} to create a reader for.
    * @return The delegate {@link AbstractModelReader}.
@@ -70,6 +79,10 @@ public class GenericModelReader extends AbstractModelReader {
    *         instantiated.
    */
   private AbstractModelReader fromType(AlgorithmType type) {
+    final Optional<ModelFormatProvider> format = format(type);
+    if (format.isPresent()) {
+      return format.get().create(ProviderSpec.empty()).createReader(this.dataReader);
+    }
     try {
       final Class<? extends AbstractModelReader> readerClass =
           ExtensionLoader.loadExtensionClass(AbstractModelReader.class, type.getReaderClazz());
@@ -87,5 +100,18 @@ public class GenericModelReader extends AbstractModelReader {
   @Override
   public AbstractModel constructModel() throws IOException {
     return delegateModelReader.constructModel();
+  }
+
+  /**
+   * @return The {@link ModelFormatProvider} named after {@code type}, or {@link Optional#empty()}
+   *         if none resolves, including when the providers are ambiguous or cannot be looked up.
+   */
+  private Optional<ModelFormatProvider> format(AlgorithmType type) {
+    try {
+      return Providers.of(ModelFormatProvider.class).byName(type.getAlgorithmType());
+    } catch (ProviderResolutionException e) {
+      logger.warn("Using the reader class of {}: {}", type, e.getMessage());
+      return Optional.empty();
+    }
   }
 }

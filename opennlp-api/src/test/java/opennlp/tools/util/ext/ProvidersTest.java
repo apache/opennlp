@@ -112,6 +112,8 @@ class ProvidersTest {
       assertThrows(IllegalArgumentException.class, () -> providers.supporting(null), "null spec");
       assertThrows(IllegalArgumentException.class, () -> providers.byName(null), "null name");
       assertThrows(IllegalArgumentException.class, () -> providers.byName(" "), "blank name");
+      assertThrows(IllegalArgumentException.class, () -> providers.isDisabled(null), "null name");
+      assertThrows(IllegalArgumentException.class, () -> providers.isDisabled(" "), "blank name");
     }
   }
 
@@ -270,6 +272,8 @@ class ProvidersTest {
       System.setProperty(SOURCE_DISABLED_KEY, " text , , beta ");
       assertEquals(2, providers.installed().size(), "a disabled name stays installed");
       assertTrue(providers.byName("text").isEmpty(), "disabled by name");
+      assertTrue(providers.isDisabled("beta"), "a name without a provider is disabled");
+      assertFalse(providers.isDisabled("alpha"), "alpha is not disabled");
       assertInstanceOf(Alpha.class, providers.byName("alpha").orElseThrow(), "not disabled");
       assertEquals(1, providers.supporting(TEXT).size(), "supporting without the disabled one");
       assertInstanceOf(Alpha.class, providers.select(TEXT), "selected");

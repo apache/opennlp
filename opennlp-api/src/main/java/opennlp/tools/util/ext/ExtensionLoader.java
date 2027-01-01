@@ -17,10 +17,12 @@
 
 package opennlp.tools.util.ext;
 
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 
@@ -43,6 +45,9 @@ import opennlp.tools.util.StringUtil;
  *       comma-separated list of package prefixes at JVM startup, e.g.
  *       {@code -DOPENNLP_EXT_ALLOWED_PACKAGES=com.acme.nlp.,com.other.}.</li>
  * </ul>
+ * <p>
+ * {@link #instantiateExtension(Class, Class, String)} resolves a name through the providers of
+ * an SPI first and needs no allowed package for them.
  * <p>
  * <b>Note:</b>
  * Do not use this class, internal use only!
@@ -183,6 +188,60 @@ public class ExtensionLoader {
           "Class '" + className + "' is not in an allowed package. " +
           "Register the package via ExtensionLoader.registerAllowedPackage() or set " +
           "the system property " + ALLOWED_PACKAGES_PROPERTY + " at JVM startup.");
+    }
+  }
+
+  /**
+   * Creates an extension through the provider of {@code spi} named {@code nameOrClass} or, if no
+   * provider has that name, by class name as {@link #instantiateExtension(Class, String)} does.
+   * Providers are looked up as by {@link Providers#of(Class)}, so the {@code .disabled} and
+   * {@code .allowed} keys of {@code spi} apply, and the provider creates the extension from
+   * {@link ProviderSpec#empty()}.
+   *
+   * @param spi The SPI. Must not be {@code null}.
+   * @param type The type of the extension. Must not be {@code null}.
+   * @param nameOrClass A provider name or a fully qualified class name. Must not be {@code null}.
+   * @param <T> The type of the extension.
+   * @param <P> The type of the SPI.
+   * @return The extension. Never {@code null}.
+   * @throws IllegalArgumentException Thrown if an argument is {@code null}.
+   * @throws ExtensionNotLoadedException Thrown if no provider has the name and the class cannot
+   *         be loaded, or if the provider throws an exception or creates no instance of
+   *         {@code type}.
+   * @throws AmbiguousProviderException Thrown if several providers of that name have the highest
+   *         priority.
+   * @throws ProviderResolutionException Thrown if the providers cannot be looked up.
+   * @since 3.1.0
+   */
+  public static <T, P extends Provider<? extends T>> T instantiateExtension(
+      Class<P> spi, Class<T> type, String nameOrClass) {
+    ParamChecks.requireNonNullArg(spi, "spi");
+    ParamChecks.requireNonNullArg(type, "type");
+    ParamChecks.requireNonNullArg(nameOrClass, "nameOrClass");
+
+    if (!StringUtil.isUnicodeBlank(nameOrClass)) {
+      final Optional<P> provider = Providers.of(spi).byName(nameOrClass);
+      if (provider.isPresent()) {
+        final Object created;
+        try {
+          created = provider.get().create(ProviderSpec.empty());
+        } catch (IOException | RuntimeException e) {
+          throw new ExtensionNotLoadedException(e);
+        }
+        if (!type.isInstance(created)) {
+          throw new ExtensionNotLoadedException("The " + spi.getName() + " provider '"
+              + nameOrClass + "' did not create a " + type.getName());
+        }
+        return type.cast(created);
+      }
+    }
+    try {
+      return instantiateExtension(type, nameOrClass);
+    } catch (ExtensionNotLoadedException e) {
+      final ExtensionNotLoadedException notLoaded = new ExtensionNotLoadedException("No "
+          + spi.getName() + " provider is named '" + nameOrClass + "'. " + e.getMessage());
+      notLoaded.initCause(e);
+      throw notLoaded;
     }
   }
 

@@ -23,7 +23,9 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.List;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -33,7 +35,9 @@ import opennlp.tools.ml.TrainerFactory;
 import opennlp.tools.util.ObjectStreamUtils;
 import opennlp.tools.util.Parameters;
 import opennlp.tools.util.TrainingParameters;
+import opennlp.tools.util.ext.AmbiguousProviderException;
 import opennlp.tools.util.ext.ExtensionLoader;
+import opennlp.tools.util.ext.Providers;
 
 public class GenericModelReaderWriterTest {
 
@@ -44,6 +48,15 @@ public class GenericModelReaderWriterTest {
       new Event("no", new String[] {"f=b", "g=y"}),
       new Event("no", new String[] {"f=b", "g=x"}),
       new Event("no", new String[] {"f=b", "g=y"}));
+
+  private static final String FORMAT_DISABLED_KEY = Providers.CONFIGURATION_KEY_PREFIX
+      + ModelFormatProvider.class.getName() + Providers.DISABLED_KEY_SUFFIX;
+
+  @AfterEach
+  void clearConfiguration() {
+    System.clearProperty(FORMAT_DISABLED_KEY);
+    TiedModelFormatProvider.AVAILABLE.set(false);
+  }
 
   @ParameterizedTest
   @EnumSource(AlgorithmType.class)
@@ -62,6 +75,26 @@ public class GenericModelReaderWriterTest {
   @EnumSource(value = AlgorithmType.class, names = "PERCEPTRON_SEQUENCE",
       mode = EnumSource.Mode.EXCLUDE)
   void testRoundTrip(AlgorithmType type) throws IOException {
+    assertRoundTrip(type);
+  }
+
+  @ParameterizedTest
+  @EnumSource(value = AlgorithmType.class, names = "PERCEPTRON_SEQUENCE",
+      mode = EnumSource.Mode.EXCLUDE)
+  void testRoundTripWithoutFormatProvider(AlgorithmType type) throws IOException {
+    System.setProperty(FORMAT_DISABLED_KEY, "MAXENT,MAXENT_QN,PERCEPTRON,NAIVEBAYES");
+    assertRoundTrip(type);
+  }
+
+  @Test
+  void testRoundTripWithAmbiguousFormatProviders() throws IOException {
+    TiedModelFormatProvider.AVAILABLE.set(true);
+    Assertions.assertThrows(AmbiguousProviderException.class, () -> Providers.of(
+        ModelFormatProvider.class).byName(AlgorithmType.MAXENT.getAlgorithmType()));
+    assertRoundTrip(AlgorithmType.MAXENT);
+  }
+
+  private void assertRoundTrip(AlgorithmType type) throws IOException {
     TrainingParameters params = new TrainingParameters();
     params.put(Parameters.ALGORITHM_PARAM, type.getAlgorithmType());
     params.put(Parameters.ITERATIONS_PARAM, 10);
