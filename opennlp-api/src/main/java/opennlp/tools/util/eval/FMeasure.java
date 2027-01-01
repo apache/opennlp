@@ -135,10 +135,12 @@ public final class FMeasure {
     Object matchedItem = null;
 
     for (Object referenceName : references) {
+      matchedItem = null;
       for (Object predListSpan : predListSpans) {
         if (referenceName.equals(predListSpan)) {
           matchedItem = predListSpan;
           truePositives++;
+          break;
         }
       }
       if (matchedItem != null) {

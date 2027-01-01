@@ -110,6 +110,23 @@ public class FMeasureTest {
   }
 
   @Test
+  public void testDuplicatePredictions() {
+    // A duplicated prediction can only match a reference once, otherwise
+    // recall (and the F-measure) can exceed 1.
+    Span[] references = {new Span(0, 1), new Span(1, 2)};
+    Span[] duplicated = {new Span(0, 1), new Span(0, 1), new Span(1, 2)};
+    Assertions.assertEquals(2, FMeasure.countTruePositives(references, duplicated));
+    Assertions.assertEquals(2d / 3d, FMeasure.precision(references, duplicated), DELTA);
+    Assertions.assertEquals(1.0d, FMeasure.recall(references, duplicated), DELTA);
+
+    FMeasure fm = new FMeasure();
+    fm.updateScores(references, duplicated);
+    Assertions.assertEquals(2d / 3d, fm.getPrecisionScore(), DELTA);
+    Assertions.assertEquals(1.0d, fm.getRecallScore(), DELTA);
+    Assertions.assertTrue(fm.getFMeasure() <= 1.0d);
+  }
+
+  @Test
   public void testEmpty() {
     FMeasure fm = new FMeasure();
     Assertions.assertEquals(-1, fm.getFMeasure(), DELTA);
