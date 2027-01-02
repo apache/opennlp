@@ -89,4 +89,44 @@ public class PrefixFeatureGeneratorTest {
     Assertions.assertEquals("pre=is", features.get(1));
 
   }
+
+  /**
+   * A character outside the Basic Multilingual Plane is one character, so a prefix
+   * never ends between its two UTF-16 units.
+   */
+  @Test
+  void testSupplementaryCharacterIsOneCharacter() {
+    // U+20BB7, the variant of the first character of "Yoshinoya" (CJK Extension B).
+    final String yoshi = "\uD842\uDFB7";
+
+    new PrefixFeatureGenerator().createFeatures(features,
+        new String[] {yoshi + "\u91CE\u5BB6"}, 0, null);
+
+    Assertions.assertEquals(List.of("pre=" + yoshi, "pre=" + yoshi + "\u91CE",
+        "pre=" + yoshi + "\u91CE\u5BB6"), features);
+  }
+
+  /**
+   * The configured length counts characters, not UTF-16 units.
+   */
+  @Test
+  void testSupplementaryCharactersCountTowardLength() {
+    final String yoshi = "\uD842\uDFB7";
+
+    new PrefixFeatureGenerator(2).createFeatures(features,
+        new String[] {yoshi + yoshi + "\u91CE"}, 0, null);
+
+    Assertions.assertEquals(List.of("pre=" + yoshi, "pre=" + yoshi + yoshi), features);
+  }
+
+  /**
+   * An unpaired surrogate is kept as it is and does not make the generator fail.
+   */
+  @Test
+  void testUnpairedSurrogate() {
+    new PrefixFeatureGenerator().createFeatures(features,
+        new String[] {"a\uD842b"}, 0, null);
+
+    Assertions.assertEquals(List.of("pre=a", "pre=a\uD842", "pre=a\uD842b"), features);
+  }
 }

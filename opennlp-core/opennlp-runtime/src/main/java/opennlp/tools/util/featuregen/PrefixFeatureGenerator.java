@@ -62,12 +62,12 @@ public class PrefixFeatureGenerator implements AdaptiveFeatureGenerator {
   }
   
   private String[] getPrefixes(String lex) {
-      
-    int prefixes = StrictMath.min(prefixLength, lex.length());
-    
+    int prefixes = StrictMath.min(prefixLength, lex.codePointCount(0, lex.length()));
     String[] prefs = new String[prefixes];
+    int end = 0;
     for (int li = 0; li < prefixes; li++) {
-      prefs[li] = lex.substring(0, StrictMath.min(li + 1, lex.length()));
+      end = lex.offsetByCodePoints(end, 1);
+      prefs[li] = lex.substring(0, end);
     }
     return prefs;
   }

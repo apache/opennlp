@@ -62,12 +62,13 @@ public class SuffixFeatureGenerator implements AdaptiveFeatureGenerator {
   }
   
   private String[] getSuffixes(String lex) {
-      
-    int suffixes = StrictMath.min(suffixLength, lex.length());
-      
+    int length = lex.length();
+    int suffixes = StrictMath.min(suffixLength, lex.codePointCount(0, length));
     String[] suffs = new String[suffixes];
+    int start = length;
     for (int li = 0; li < suffixes; li++) {
-      suffs[li] = lex.substring(StrictMath.max(lex.length() - li - 1, 0));
+      start = lex.offsetByCodePoints(start, -1);
+      suffs[li] = lex.substring(start);
     }
     return suffs;
   }
