@@ -1,0 +1,393 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE chapter PUBLIC "-//OASIS//DTD DocBook XML 5.0//EN"
+"http://docbook.org/xml/5.0/dtd/docbook.dtd">
+
+<!--
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements. See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership. The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License. You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied. See the License for the
+specific language governing permissions and limitations
+under the License.
+-->
+
+<chapter xml:id="whitepaper" xmlns:xlink="http://www.w3.org/1999/xlink">
+    <title>Apache OpenNLP White Paper</title>
+
+    <section xml:id="whitepaper.abstract">
+        <title>Abstract</title>
+        <para>
+            Apache OpenNLP is an open-source machine learning based toolkit
+            for processing natural language text. It provides reusable
+            components for common natural language processing tasks,
+            including sentence detection, tokenization, part-of-speech
+            tagging, named entity recognition, chunking, parsing,
+            coreference resolution, and sentiment analysis.
+        </para>
+        <para>
+            This white paper presents an overview of the project's
+            architecture, processing capabilities, model development
+            workflow, application interfaces, and potential research
+            applications. It is intended to help developers, researchers,
+            and academic users understand the toolkit and its role in
+            building natural language processing systems.
+        </para>
+    </section>
+
+    <section xml:id="whitepaper.introduction">
+        <title>Introduction</title>
+        <para>
+            Natural language processing (NLP) is a field of computer science
+            concerned with enabling computer systems to analyze and process
+            human language. NLP techniques are used in information
+            extraction, document analysis, search, text classification,
+            conversational systems, and other applications.
+        </para>
+        <para>
+            Apache OpenNLP provides a collection of Java-based tools and
+            libraries for implementing common NLP tasks. Its component-based
+            design allows applications to use individual processing tools
+            or combine them into larger language-processing pipelines.
+        </para>
+    </section>
+
+    <section xml:id="whitepaper.project-overview">
+        <title>Project Overview</title>
+        <para>
+            OpenNLP provides components for processing text at different
+            linguistic levels. Depending on the task and available models,
+            these components can identify sentence boundaries, split text
+            into tokens, assign grammatical categories, recognize named
+            entities, and analyze syntactic or semantic relationships.
+        </para>
+        <para>
+            The project also provides facilities for training and evaluating
+            supported models, command-line access to common operations, and
+            APIs for integration into Java applications.
+        </para>
+    </section>
+
+    <section xml:id="whitepaper.architecture">
+        <title>Architecture</title>
+        <para>
+            Apache OpenNLP is organized as a modular Java project.
+            Its Maven reactor separates public interfaces, core
+            implementations, NLP tools, extensions, distribution
+            packaging, testing, and documentation.
+        </para>
+
+    <section>
+        <title>Core Modules</title>
+        <itemizedlist>
+            <listitem>
+                <para>
+                    <emphasis>opennlp-api:</emphasis>
+                    Defines public APIs and shared interfaces.
+                </para>
+            </listitem>
+            <listitem>
+                <para>
+                    <emphasis>opennlp-core:</emphasis>
+                    Groups core implementation modules, including
+                    runtime, machine learning, formats, model
+                    resolution, command-line functionality,
+                    and shaded artifacts.
+                </para>
+            </listitem>
+            <listitem>
+                <para>
+                    <emphasis>opennlp-tools:</emphasis>
+                    Contains the main NLP tool source tree and
+                    associated language resources.
+                </para>
+            </listitem>
+        </itemizedlist>
+    </section>
+
+    <section>
+        <title>Extensions and Distribution</title>
+        <itemizedlist>
+            <listitem>
+                <para>
+                    <emphasis>opennlp-extensions:</emphasis>
+                    Provides additional modules, including
+                    Morfologik, spell checking, and UIMA integration.
+                </para>
+            </listitem>
+            <listitem>
+                <para>
+                    <emphasis>opennlp-distr:</emphasis>
+                    Supports packaging and assembling project
+                    distribution artifacts.
+                </para>
+            </listitem>
+        </itemizedlist>
+    </section>
+
+    <section>
+        <title>Testing and Documentation</title>
+        <itemizedlist>
+            <listitem>
+                <para>
+                    <emphasis>opennlp-eval-tests:</emphasis>
+                    Contains evaluation-oriented tests.
+                </para>
+            </listitem>
+            <listitem>
+                <para>
+                    <emphasis>opennlp-e2e:</emphasis>
+                    Contains end-to-end tests for integrated
+                    project functionality.
+                </para>
+            </listitem>
+            <listitem>
+                <para>
+                    <emphasis>opennlp-docs:</emphasis>
+                    Contains the project's documentation sources
+                    and documentation build configuration.
+                </para>
+            </listitem>
+        </itemizedlist>
+    </section>
+
+    <para>
+        This modular organization supports separation of
+        responsibilities and allows project functionality,
+        integrations, testing, and documentation to evolve
+        within a common Maven build.
+    </para>
+</section>
+
+
+    <section xml:id="whitepaper.components">
+        <title>Natural Language Processing Components</title>
+
+        <section xml:id="whitepaper.sentence-detection">
+            <title>Sentence Detection</title>
+            <para>
+                Sentence detection identifies sentence boundaries in
+                text. It is commonly used as an initial step in
+                document-processing pipelines.
+            </para>
+        </section>
+
+        <section xml:id="whitepaper.tokenization">
+            <title>Tokenization</title>
+            <para>
+                Tokenization divides text into individual units, such as
+                words and punctuation marks. The resulting tokens can be
+                used by subsequent linguistic processing components.
+            </para>
+        </section>
+
+        <section xml:id="whitepaper.pos">
+            <title>Part-of-Speech Tagging</title>
+            <para>
+                Part-of-speech tagging assigns grammatical categories to
+                tokens. These categories can include nouns, verbs,
+                adjectives, and other linguistic classes.
+            </para>
+        </section>
+
+        <section xml:id="whitepaper.ner">
+            <title>Named Entity Recognition</title>
+            <para>
+                Named entity recognition identifies and classifies
+                references to entities such as people, organizations,
+                and locations in text.
+            </para>
+        </section>
+
+        <section xml:id="whitepaper.chunking-parsing">
+            <title>Chunking and Parsing</title>
+            <para>
+                Chunking identifies groups of related tokens, while
+                parsing analyzes grammatical structures and relationships
+                within sentences.
+            </para>
+        </section>
+
+        <section xml:id="whitepaper.coreference">
+            <title>Coreference Resolution</title>
+            <para>
+                Coreference resolution identifies expressions that refer
+                to the same entity within a text. It can support
+                document-level language understanding and information
+                extraction.
+            </para>
+        </section>
+
+        <section xml:id="whitepaper.other-components">
+            <title>Additional Components</title>
+            <para>
+                The project also provides additional functionality,
+                including language detection, lemmatization, stemming,
+                document categorization, sentiment analysis, and
+                other text-processing capabilities.
+            </para>
+        </section>
+    </section>
+
+    <section xml:id="whitepaper.machine-learning">
+        <title>Machine Learning and Models</title>
+        <para>
+            OpenNLP uses machine-learning approaches for supported
+            language-processing tasks. The project includes
+            implementations such as maximum entropy and perceptron
+            based learning, along with other supported inference
+            implementations.
+        </para>
+        <para>
+            Model availability and supported training procedures depend
+            on the individual component and implementation. Applications
+            generally load a model compatible with the selected component
+            before performing inference.
+        </para>
+    </section>
+
+    <section xml:id="whitepaper.model-workflow">
+        <title>Model Development and Evaluation</title>
+        <para>
+            A typical model development workflow involves preparing
+            representative data, selecting an appropriate component,
+            training or obtaining a compatible model, and evaluating
+            its performance for the intended application.
+        </para>
+        <orderedlist>
+            <listitem>
+                <para>Identify the NLP task and application requirements.</para>
+            </listitem>
+            <listitem>
+                <para>Collect and prepare suitable training data.</para>
+            </listitem>
+            <listitem>
+                <para>Annotate the data according to the task requirements.</para>
+            </listitem>
+            <listitem>
+                <para>Select the appropriate OpenNLP component and training approach.</para>
+            </listitem>
+            <listitem>
+                <para>Train or obtain a compatible model.</para>
+            </listitem>
+            <listitem>
+                <para>Evaluate the model using representative test data.</para>
+            </listitem>
+            <listitem>
+                <para>Integrate the model into the target application.</para>
+            </listitem>
+        </orderedlist>
+        <para>
+            Evaluation methodology and metrics should be selected
+            according to the task. Reproducible experiments should
+            document model versions, datasets, configurations, and
+            evaluation procedures.
+        </para>
+    </section>
+
+    <section xml:id="whitepaper.integration">
+        <title>Application Integration</title>
+        <para>
+            OpenNLP provides Java APIs for integrating supported
+            language-processing components into applications. A typical
+            inference workflow loads a compatible model, initializes
+            the corresponding processing component, and supplies input
+            text for processing.
+        </para>
+        <para>
+            The command-line interface provides another way to access
+            supported operations. It can be useful for experiments,
+            model workflows, and standalone text-processing tasks.
+        </para>
+    </section>
+
+    <section xml:id="whitepaper.applications">
+        <title>Applications</title>
+        <para>
+            OpenNLP components can be used in a range of software and
+            research applications, including:
+        </para>
+        <itemizedlist>
+            <listitem><para>Information extraction from unstructured documents.</para></listitem>
+            <listitem><para>Entity identification and document analysis.</para></listitem>
+            <listitem><para>Text preprocessing for information retrieval.</para></listitem>
+            <listitem><para>Document categorization and sentiment analysis.</para></listitem>
+            <listitem><para>Linguistic and corpus-based research.</para></listitem>
+            <listitem><para>Enterprise document-processing systems.</para></listitem>
+        </itemizedlist>
+    </section>
+
+    <section xml:id="whitepaper.research">
+        <title>Academic and Research Relevance</title>
+        <para>
+            OpenNLP can be used as a software toolkit in research involving
+            computational linguistics, machine learning, information
+            extraction, and text analytics. Researchers can use its
+            components as part of experimental pipelines or as baselines
+            for evaluating language-processing approaches.
+        </para>
+        <para>
+            To support reproducibility, academic publications should
+            report the OpenNLP version, model provenance, dataset
+            characteristics, preprocessing steps, configuration,
+            evaluation metrics, and experimental environment.
+        </para>
+    </section>
+
+    <section xml:id="whitepaper.considerations">
+        <title>Limitations and Practical Considerations</title>
+        <para>
+            NLP performance depends on the selected model, training data,
+            language coverage, domain, and characteristics of the input
+            text. A model that performs well on one dataset or domain
+            may not achieve the same results in another.
+        </para>
+        <para>
+            Developers and researchers should evaluate model suitability,
+            data quality, computational requirements, licensing, and
+            application-specific requirements before deployment.
+        </para>
+    </section>
+
+    <section xml:id="whitepaper.conclusion">
+        <title>Conclusion</title>
+        <para>
+            Apache OpenNLP provides reusable Java-based components for
+            a broad range of natural language processing tasks. Its
+            modular architecture, model facilities, APIs, and command-line
+            tools make it useful for application development and
+            research experimentation. This white paper provides an
+            overview of the project and a starting point for understanding
+            its capabilities and potential applications.
+        </para>
+    </section>
+
+    <bibliography xml:id="whitepaper.references">
+        <title>References</title>
+        <bibliomixed>
+            Apache OpenNLP Project Website.
+            <link xlink:href="https://opennlp.apache.org/"/>
+        </bibliomixed>
+        <bibliomixed>
+            Apache OpenNLP Documentation.
+            <link xlink:href="https://opennlp.apache.org/docs/"/>
+        </bibliomixed>
+        <bibliomixed>
+            Apache OpenNLP Source Repository.
+            <link xlink:href="https://github.com/apache/opennlp"/>
+        </bibliomixed>
+        <bibliomixed>
+            Apache License, Version 2.0.
+            <link xlink:href="https://www.apache.org/licenses/LICENSE-2.0"/>
+        </bibliomixed>
+    </bibliography>
+</chapter>
