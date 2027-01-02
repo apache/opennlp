@@ -74,6 +74,10 @@ A form of asbestos once used to make Kent cigarette filters has caused a high
 					<para>Learnable Tokenizer - A maximum entropy tokenizer, detects
 						token boundaries based on probability model</para>
 				</listitem>
+				<listitem>
+					<para>PTB Tokenizer - A rule-based tokenizer which applies the
+						Penn Treebank tokenization conventions to English text</para>
+				</listitem>
 			</itemizedlist>
 
 			Most part-of-speech taggers, parsers and so on, work with text
@@ -153,7 +157,10 @@ London share prices were bolstered largely by continued gains on Wall Street and
 			The shared instance of the WhitespaceTokenizer can be retrieved from a
 			static field WhitespaceTokenizer.INSTANCE. The shared instance of the
 			SimpleTokenizer can be retrieved in the same way from
-			SimpleTokenizer.INSTANCE.
+			SimpleTokenizer.INSTANCE. The rule-based Penn Treebank tokenizer
+			follows the same pattern via TokenizerPTB.INSTANCE, or
+			TokenizerPTB.newInstance(boolean) when an independent line-break
+			setting is needed.
 			To instantiate the TokenizerME (the learnable tokenizer) a Token Model
 			must be created first. The following code sample shows how a model
 			can be loaded.
